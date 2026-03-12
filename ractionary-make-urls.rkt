@@ -72,7 +72,7 @@ first (supposedly "best") choice.
   (for-each 
    (lambda (x)
      (display "(" out)
-     (display (elisp-escape-symbol (first x)) out)
+     (display (symbol->elisp (first x)) out)
      (display " " out)
      (write (second x) out)
      (displayln ")" out))
