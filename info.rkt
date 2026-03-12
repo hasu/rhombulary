@@ -1,13 +1,13 @@
 #lang info
-(define collection "ractionary")
-(define name "Ractionary")
+(define name "Rhombulary")
 (define blurb
-  '("Racket symbol dictionary generator."))
-(define scribblings '(("ractionary.scrbl" ())))
-(define compile-omit-paths '("examples" "retired"))
-(define deps '(("base" #:version "6.0")
+  '("Scribble-documented API name lookup for Emacs"
+    " based on ahead-of-time generated global symbol tables"))
+(define scribblings '(("rhombulary.scrbl" ())))
+(define deps '(("base" #:version "8.4.0.2")
                "data-lib" "racket-index" "scribble-lib"))
+(define build-deps '("racket-doc"))
 (define racket-launcher-libraries
-  '("ractionary-make-dict.rkt" "ractionary-make-urls.rkt"))
+  '("rhombulary-cli.rkt"))
 (define racket-launcher-names
-  '("ractionary-make-dict" "ractionary-make-urls"))
+  '("rhombulary"))

@@ -31,3 +31,11 @@
     (comparator-compose (order-comparator order-x)
                         (order-comparator order-y)))
   (order name domain-contract comparator))
+
+#|
+
+Copyright (C) 2025 Tero Hasu
+Distributed under the MIT license.
+See the file "LICENSE-MIT.txt" for the full license text.
+
+|#

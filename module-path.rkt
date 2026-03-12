@@ -3,74 +3,105 @@
 #|
 |#
 
-(require data/order
-         racket/contract/base
-         racket/list
-         racket/match
-         "ranking.rkt"
+(require racket/list racket/match
          "util.rkt")
 
-;;; 
-;;; module path sorting
-;;; 
+(define* (extract-sym+mod tag)
+  (match tag
+    [(list (and (or 'def 'form) kind) (list (? list? mod) (? symbol? sym)))
+     (list sym mod)]
+    [(list (and 'meth kind) (list (list (? list? mod) (? symbol? iface)) (? symbol? sym)))
+     (list sym mod)]
+    [(list (and 'constructor kind) (list (? list? mod) (? symbol? sym)))
+     (list sym mod)]
+    [(list (and 'sig-val kind) (list (? list? mod) (? symbol? iface) (? symbol? sym)))
+     (list sym mod)]
+    [(cons (or 'idx 'xrepl) _) ;; ignored
+     #f]
+    [_ ;; unknown
+     #f]))
 
-(define reverse-number-order
-  (order 'number-order number? = >))
-
-(define* mp-order
-  (let ((num-cmp (order-comparator reverse-number-order))
-        (datum-cmp (order-comparator datum-order)))
-    (order 'mp-order 
-           any/c
-           (lambda (x y)
-             (define x-rank (mp-rank x))
-             (define y-rank (mp-rank y))
-             (define rank-r (num-cmp x-rank y-rank))
-             (if (not (eq? '= rank-r))
-                 rank-r
-                 (datum-cmp x y))))))
-
-(define* mp<? (order-<? mp-order))
-
-;;; 
-;;; module path manipulation
-;;; 
-
-(define* (rkt-string? s)
-  (and (regexp-match #rx"[.]rkt$" s) #t))
-
-(define* (rkt-basename s)
-  (let ((r (regexp-match #rx"^(.*)[.]rkt$" s)))
+(define (strip-extension s)
+  (let ((r (regexp-match #rx"^(.*)[.][^./]+$" s)))
     (and r (second r))))
 
 (define (strip-any-main s)
   (define r (regexp-match #rx"^(.*)/main$" s))
   (if r (second r) s))
 
-;; Output strings are only for display to the user. We do our best to
-;; get a compact module path string, but we even accept malformed
-;; input.
-(define* (mp->string mp)
-  (match mp
-    ((? symbol?) (let ((s (symbol->string mp)))
-                   (strip-any-main s)))
-    ((list 'quote (? symbol? sym)) (format "'~a" sym))
-    ((list 'lib (? string? s))
-     (or (let-and bn (rkt-basename s) (strip-any-main bn))
-         (format "~s" mp)))
-    ((list (and (list 'lib _) sub-mp) (? symbol? sym))
-     (format "container ~a in ~a" sym (mp->string sub-mp)))
-    ((list 'form (? symbol? sym) kind sub-mp) ;; this is non-standard
-     (format "~a ~a in ~a" (or kind 'thing) sym (mp->string sub-mp)))
-    (else
-     (format "~s" mp))))
+(define (rkt-basename-no-main str)
+  (or (let-and bn (strip-extension str) (strip-any-main bn))
+      str))
+
+;; Extracts a string against which to match module path patterns.
+;; Submodules are ignored for purposes of matching.
+(define* (module-spec-match-string x)
+  (match x
+    [(list 'lib (? string? str))
+     str]
+    [(list 'quote (? symbol? sym))
+     (string-append "'" (symbol->string sym))]
+    ((list 'submod main-mod (? symbol?))
+     (module-spec-match-string main-mod))))
+
+(define* (module-spec-extract-string x)
+  (match x
+    [(list 'lib (? string? str))
+     (rkt-basename-no-main str)]
+    [(list 'quote (? symbol? sym))
+     (string-append "'" (symbol->string sym))]
+    ((list 'submod main-mod (? symbol? sym))
+     (module-spec-extract-string main-mod))))
+
+(define* (module-spec-description x)
+  (match x
+    [(list 'lib (? string? str))
+     (rkt-basename-no-main str)]
+    [(list 'quote (? symbol? sym))
+     (string-append "'" (symbol->string sym))]
+    ((list 'submod main-mod (? symbol? sym))
+     (format "~a'~a"
+             (module-spec-description main-mod)
+             sym))))
 
 (module* main #f
-  (mp->string '(form m #f (lib "racket/base.rkt")))
-  (mp->string '(form v def (lib "racket/base.rkt")))
-  (mp->string '(lib "racket/base.rkt"))
-  (mp->string '(lib "racket/main.rkt"))
-  (mp->string 'racket/base)
-  (mp->string 'racket/main)
-  (mp->string '(quote #%kernel))
-  (mp->string ''#%kernel))
+  (define fs (list module-spec-match-string
+                   module-spec-extract-string
+                   module-spec-description))
+
+  (define (g mod)
+    (writeln (cons mod (map (lambda (f) (f mod)) fs))))
+
+  (for-each g '((lib "racket/base.rkt")
+                (lib "racket/main.rkt")
+                (lib "racket.rkt")
+                (quote #%kernel)
+                (submod (lib "racket/list.rkt") main))))
+
+#|
+
+Copyright (c) 2013-2025 University of Bergen and the authors
+
+Authors: Tero Hasu
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files
+(the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software,
+and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+|#

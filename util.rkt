@@ -103,29 +103,9 @@
 ;;; printing conveniences
 ;;; 
 
-(define* println
-  (case-lambda
-    ((datum) (begin (print datum) (newline)))
-    ((datum out) (begin (print datum out) (newline out)))))
-
-(define* writeln
-  (case-lambda
-    ((datum) (begin (write datum) (newline)))
-    ((datum out) (begin (write datum out) (newline out)))))
-
-(define* (printfln . args)
-  (apply printf args) (newline))
-
-;;; 
-;;; IO conveniences
-;;; 
-
-(define* (write-output filename w-f)
-  (if filename
-      (call-with-output-file* 
-       filename w-f
-       #:exists 'truncate/replace)
-      (w-f (current-output-port))))
+(define* (warn form . vs)
+  (apply fprintf (current-error-port)
+         (string-append "WARNING: " form "\n") vs))
 
 ;;; 
 ;;; matching conveniences

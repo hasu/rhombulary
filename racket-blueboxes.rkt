@@ -8,12 +8,12 @@ context help text displayed in DrRacket's "blue box" in the corner.
 |#
 
 (require racket/serialize
-         setup/dirs)
+         setup/dirs setup/xref)
 
 (provide fetch-files->tag->offset 
 	 fetch-strs-for-single-tag)
 
-;; from Racket, slightly modified
+;; from Racket, but modified.
 ;; Returns: (listof (list file-path int hash[tag -o> (cons int int)]))
 ;; where the hash looks something like
 ;; #hash(((def ((lib "racklog/main.rkt") %not)) . ((1358 . 3)))
@@ -22,28 +22,19 @@ context help text displayed in DrRacket's "blue box" in the corner.
 ;;       ((form ((lib "racklog/main.rkt") %assert!)) . ((863 . 5)))
 ;;       ...)
 (define (fetch-files->tag->offset
-         #:search-dirs [search-dirs (get-doc-search-dirs)])
-  (filter
-   values
-   (for*/list ([doc-search-dir (in-list search-dirs)]
-               [doc-dir-name (in-list (if (directory-exists? doc-search-dir)
-                                          (directory-list doc-search-dir)
-                                          '()))])
-     (define x (build-path doc-search-dir doc-dir-name "blueboxes.rktd"))
-     (and (file-exists? x)
-          (call-with-input-file x
-            (λ (port)
-              (port-count-lines! port)
-              (define first-line (read-line port))
-              (define pos (file-position port))
-              (list x
-                    (+ (string->number first-line) pos)
-                    (deserialize (read port)))))))))
-
-(module+ test
-  (require racket/pretty)
-  (pretty-print
-   (fetch-files->tag->offset)))
+         #:search-dirs [search-dirs (get-rendered-doc-directories #f #f)])
+  (for*/list ([doc-search-dir (in-list search-dirs)]
+              #:when (directory-exists? doc-search-dir)
+              #:do [(define rktd (build-path doc-search-dir "blueboxes.rktd"))]
+              #:when (file-exists? rktd))
+    (call-with-input-file rktd
+      (λ (port)
+        (port-count-lines! port)
+        (define first-line (read-line port))
+        (define pos (file-position port))
+        (list rktd
+              (+ (string->number first-line) pos)
+              (deserialize (read port)))))))
 
 ;; from Racket, slightly modified
 ;; a tag looks like (form ((lib "racklog/main.rkt") %free-vars))
@@ -67,10 +58,12 @@ context help text displayed in DrRacket's "blue box" in the corner.
 
 #|
 
+Copyright (c) 2025 Tero Hasu
 Copyright (c) 2010-2013 PLT Design Inc.
 
 This code is mostly from Racket, and is distributed under the GNU
-Lesser General Public License (LGPL). See Racket's
-doc/release-notes/COPYING.txt for more information.
+Lesser General Public License (LGPL). See the
+file "LICENSE-LGPL.txt" (or "doc/release-notes/COPYING.txt" in Racket
+5.3.4) for more information.
 
 |#

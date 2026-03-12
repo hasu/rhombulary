@@ -1,50 +1,64 @@
-#+TITLE: Ractionary
+#+TITLE: Rhombulary
 
-* Introduction
+/Rhombulary/ is a "Rhombus vocabulary" library for [[https://www.gnu.org/software/emacs/][Emacs]] that implements simple table lookup based content completion. Completion is context insensitive, drawing from a predefined collection of words (typically names), with [[https://company-mode.github.io/][Company]] and CAPF (~completion-at-point-functions~) as supported completion methods. The implementation relies on lookup tables generated ahead of time based on documentation indexes built by Racket's [[https://docs.racket-lang.org/scribble/][Scribble]] documentation tool for a local installation of Racket. Emacs buffer or mode local choice of word tables is supported to allow for customization of word selection and definition ordering for different languages, as Scribble is used for documenting not only [[https://racket-lang.org/][Racket]] language APIs, but also those of [[https://rhombus-lang.org/][Rhombus]], [[https://docs.racket-lang.org/zuo/][Zuo]], and others.
 
-Ractionary is a set of tools for generating dictionaries for Racket language aware tool support. The generation is done based on information available through Racket’s own facilities, including: =scribble/xref= provided documentation cross-reference information; and DrRacket “blue boxes” data (see =scribble/contract-render=).
+* Racket Mode Integration
 
-Currently the focus is on Emacs support. One of the generated dictionary file formats is just a plain list of words, whereas the others contain Emacs Lisp definitions.
+[[https://racket-mode.com][Racket Mode]] has settings and functions that may be useful for Rhombulary also.
 
-* Source Code
+** ~racket-program~
 
-The Ractionary source code repository is at\\
-https://github.com/bldl/ractionary
+One may want ~rhombulary-racket-program~ to have the same value as Racket Mode's ~racket-program~, and this can be done with
+#+begin_src emacs-lisp :results silent
+  (setq rhombulary-racket-program racket-program)
+#+end_src
+once a value for ~racket-program~ has already been defined.
 
-* Generated Dictionaries
+Already the default setting of ~rhombulary-racket-program~ is to use the value of ~racket-program~, if it has one.
 
-The following files may currently be generated as shown in the included “Makefile”:
-- “racket-mode” is suitable for use as a drop-in Emacs Auto Complete Mode dictionary, for example, without any specific Emacs configuration required. It is just a list of bare symbols (one per line) without any additional information, and could potentially be used for auto completion in other editors as well.
-- “ractionary-words.el” is like the above, but it declares an Emacs Lisp variable =ractionary-dictionary= whose value is the list of strings constituting a Racket vocabulary.
-- “ractionary-words-help.el” is like the above, but its =ractionary-dictionary-with-help= variable also includes a “Help” text for each symbol. For a given symbol there may be multiple possible definitions; these are ranked according to the “importance” of the Racket module providing it (as defined by “ranking.rkt”), and the highest ranked one is picked. For example, =car= in =r5rs= or =srfi/1= probably should not be considered as important as the =car= in Racket proper.
-- “ractionary-urls.el” associates API documentation URLs (for a local Racket installation) with symbols. Where the same symbol has multiple documented definitions, each of them will get its own URL. The generated URL table can hence be used either to implement an “I’m feeling lucky” search for the symbols in Racket, or a set of choices can be presented to the user.
+** ~racket-hash-lang-mode~
 
-* Emacs Library
+In ~racket-hash-lang-mode~ the documentation language family of the code being edited may get determined in a content sensitive way, and one might want to configure Rhombulary to get the family from the mode when applicable. This can be done by setting ~rhombulary-language-family-function~ to a custom function that tries to get the value by calling ~racket--hash-lang-doc-family~:
+#+begin_src emacs-lisp
+  (declare-function racket--hash-lang-doc-family "racket-hash-lang")
 
-The “emacs” directory contains an Emacs library for accessing Ractionary-generated data. Its contents include:
-- [[./emacs/ractionary-ivy.el][ractionary-ivy]]: An [[https://github.com/abo-abo/swiper][Ivy]]-based command for incremental narrowing and selection of a Racket symbol for which to open documentation in a web browser. Also allows for searching for other topics in the Racket documentation index.
-- [[./emacs/ractionary-helm.el][ractionary-helm]]: A [[https://emacs-helm.github.io/helm/][Helm]]-based command for incremental narrowing and selection of a Racket symbol for which to open documentation in a web browser.
+  (defun my-rhombulary-language-family ()
+    "Get language family for current buffer.
+  Possibly get it from `racket-hash-lang-mode'."
+    (or (and (fboundp 'racket--hash-lang-doc-family)
+             (racket--hash-lang-doc-family))
+        rhombulary-language-family))
 
-To use any of the above features, add the “emacs” directory to your =load-path=, so that the features become loadable with =require= or other Emacs Lisp functions. The generated dictionaries must also be on your =load-path= to allow the features to load them.
+  (setq rhombulary-language-family-function 'my-rhombulary-language-family)
+#+end_src
 
-* Examples of Dictionary Data Use in Emacs
+** ~racket-describe-mode~
 
-The “examples” directory contains additional examples of using Ractionary-generated data in Emacs. The examples are not being actively maintained, and so they may require adjustments to work with the current version of Ractionary and other Emacs libraries. The contents of the directory include:
-- [[./examples/emacs-company-vanilla/company-ractionary.el]]: A basic [[https://company-mode.github.io/][Company]] mode backend that does nothing but offer completions from among symbols an a Ractionary-generated dictionary.
-- [[./examples/emacs-company-quickhelp/company-ractionary.el]]: A backend similar to the above, but adds help strings for possible display with [[https://github.com/expez/company-quickhelp][Company quickhelp]].
-- [[./examples/emacs-company-racket-mode/company-ractionary.el]]: Complements the above Company backend with another one, which wraps the symbol completion functionality of [[https://github.com/greghendershott/racket-mode][racket-mode]], whose =racket-complete-at-point= function does completion in a dynamic and context sensitive manner.
-- [[./examples/emacs-company-scribble/company-ractionary.el]]: This example adapts the earlier emacs-company-quickhelp backend for completion of @-expressions’ initial symbols. While [[http://www.neilvandyke.org/scribble-emacs/][scribble-mode]] comes built in with completion for common Scribble symbols, a more extensive dictionary might be worth having when editing Scribble documents that make heavy use of additional abstractions, or particularly in languages such as =at-exp= =racket=.
+Racket Mode includes a ~racket-describe~ documentation browser, which can be attractive for viewing Rackety documentation within Emacs. In order have Rhombulary use it one can configure ~rhombulary-browse-url-function~ to something that loads documentation into a ~racket-describe-mode~ buffer. For example:
+#+begin_src emacs-lisp
+  (autoload 'racket--describe-path+anchor "racket-describe")
 
-The emacs-company-racket-mode example is notable in that it illustrates it being possible to combine both a static dictionary for readily available context-insensitive completion, and more delicate and processing-intensive dynamic and contextual completion. That combination can further be complemented with Company’s own =company-dabbrev-code= backend, which provides generic-yet-contextual completion of non-comment symbols (e.g., those in the current buffer, or in same-mode buffers).
+  (defun my-rhombulary-racket-describe (url)
+    "Browse URL in `racket-describe-mode'.
+  Possibly fall back to `rhombulary-browse-url-maybe-eww'."
+    (if-let* ((path (plist-get rhombulary-browse-url-params :path)))
+        (let ((anchor (plist-get rhombulary-browse-url-params :anchor)))
+          (racket--describe-path+anchor path anchor))
+      (rhombulary-browse-url-maybe-eww url)))
 
-* See Also
+  (setq rhombulary-browse-url-function 'my-rhombulary-racket-describe)
+#+end_src
 
-- [[https://tero.hasu.is/blog/2013-08-24-ractionary.html][“Dictionary-Enabled Racket Support for Emacs”]]: A blog post describing one way to set up Emacs to use the generated dictionary files for [[https://github.com/auto-complete/auto-complete][Auto Complete]] mode based symbol completion, and for quick opening of documentation for a symbol. This example is somewhat out of date with respect to the current version of Ractionary.
+The Rhombulary default for opening documentation is to use ~rhombulary-browse-url-maybe-eww~ (using either ~browse-url~ or ~eww-browse-url~), but in the above example we only use that function as a fallback in cases where a direct path to documentation could not be resolved, and we don't have the arguments required to call ~racket--describe-path+anchor~.
 
-* Related Software
+** ~racket--completion-candidates~
 
-- [[https://github.com/greghendershott/racket-mode][racket-mode]]
-- [[http://www.neilvandyke.org/scribble-emacs/][scribble.el]]
-- [[https://company-mode.github.io/][Company]]
-- [[https://github.com/expez/company-quickhelp][Company quickhelp]]
-- [[https://github.com/auto-complete/auto-complete][Auto Complete]]
+There is likely to be significant duplication in completions if there are completion candidates from both Racket Mode and Rhombulary. One way to address this is to
+#+begin_src emacs-lisp
+  (setq racket--completion-candidates nil)
+#+end_src
+which should prevent the inclusion of the collection of Racket built-in names that Racket Mode is preconfigured to use. Another alternative would be to remove ~racket-complete-at-point~ from ~completion-at-point-functions~. Neither is required when completion is not configured to use those functions (as might be the case for example if using Company without the ~company-capf~ backend).
+
+* License
+
+Rhombulary is open source software. Its Emacs Lisp code is made available under [[./licenses/LICENSE-GPLv3.txt][GPL version 3]] or later, while its Racket code is available under the [[./licenses/LICENSE-MIT.txt][MIT license]], except where otherwise noted in the source files themselves.

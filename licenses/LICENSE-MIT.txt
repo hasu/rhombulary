@@ -1,8 +1,7 @@
-Except where otherwise noted, the following license applies:
+Except for the source files in which otherwise noted, the following
+license applies:
 
-Copyright (c) 2013-2017 University of Bergen and the authors
-
-Authors: Tero Hasu
+Copyright (C) Tero Hasu
 
 Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation files
