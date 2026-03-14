@@ -21,8 +21,8 @@ ranking.
          additional-words feature-name provide-feature?
          display-elisp-tables write-elisp-tables-to-file)
 
-(require racket/file racket/list racket/match racket/path
-         racket/pretty
+(require racket/file racket/function racket/list
+         racket/match racket/path racket/pretty
          racket/set racket/string racket/syntax
          data/order
          scribble/xref
@@ -38,6 +38,19 @@ ranking.
 (define additional-words (make-parameter null))
 (define feature-name (make-parameter #f))
 (define provide-feature? (make-parameter #f))
+
+(define (get-language-families-or-none)
+  (define ((fail-thunk)) null)
+  (define get
+    (with-handlers ([exn:fail? fail-thunk])
+      (dynamic-require 'setup/language-family 'get-language-families fail-thunk)))
+  (get))
+
+(define (get-fams-and-famroots)
+  (for/hash ([ht (in-list (get-language-families-or-none))]
+             #:do [(define family (hash-ref ht 'family #f))]
+             #:when family)
+    (values family (hash-ref ht 'family-root #f))))
 
 ;; Like regexp-quote, but supports wildcards * and **, where the
 ;; latter matches path separators, but the former does not.
@@ -178,6 +191,13 @@ ranking.
                 '("User-specific Racket \"doc\" directory."
                   "The directory may or may not exist.")
                 "\n"))
+           out)
+
+  (newline out)
+  (writeln `(defconst ,(format-symbol "rhombulary-~a-language-families" config)
+              ',(for/list ([(k v) (in-hash (get-fams-and-famroots))])
+                  (list k (or v 'nil)))
+              "Language families and family roots.")
            out)
 
   (define files->tag->offset
