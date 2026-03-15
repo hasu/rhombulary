@@ -156,8 +156,10 @@ available family roots in a Racket installation.)"
 
 (defcustom rhombulary-language-family-function nil
   "Documentation language family determining function.
-Used if non-nil, and otherwise the value is that of
-`rhombulary-language-family'."
+Used if non-nil, and should return nil for undetermined, a FAMILY name
+string, or a (FAMILY . ROOT) pair. Any results returned by the function
+take precedence over configured `rhombulary-language-family' and
+`rhombulary-language-family-root' values."
   :type '(choice
           (function :tag "Function")
           (const :tag "None" nil))
@@ -213,6 +215,39 @@ be configured, as the program would typically be found on the
     (error "Expected identifier of format %s for configuration name: %S"
            rhombulary-configuration-name-re rhombulary-configuration-name))
   rhombulary-configuration-name)
+
+(defun rhombulary-set-language-family (&optional family root)
+  "Set language FAMILY and family ROOT.
+Set them to the specified values, buffer locally."
+  (setq rhombulary-language-family family
+        rhombulary-language-family-root root))
+
+(defun rhombulary-language-family->root (family)
+  "Get language family root for FAMILY, or nil."
+  (when-let* ((family)
+              (families (rhombulary-value 'language-families))
+              (entry (assoc family families)))
+    (cadr entry)))
+
+(defun rhombulary-language-family ()
+  "Resolve currently effective language family."
+  (if-let* ((rhombulary-language-family-function)
+            (dyn (funcall rhombulary-language-family-function)))
+      (if (stringp dyn) dyn (car dyn))
+      rhombulary-language-family))
+
+(defun rhombulary-language-family+root ()
+  "Resolve currently effective language family and root.
+Return them as a pair."
+  (if-let* ((rhombulary-language-family-function)
+            (dyn (funcall rhombulary-language-family-function)))
+      (pcase-exhaustive dyn
+        ((pred consp) dyn)
+        ((pred stringp) (cons dyn (or (rhombulary-language-family->root dyn)
+                                      rhombulary-language-family-root))))
+    (cons rhombulary-language-family
+          (or rhombulary-language-family-root
+              (rhombulary-language-family->root rhombulary-language-family)))))
 
 (defun rhombulary-quote-string (str)
   "Double quote STR to preserve it literally for Racket.
@@ -381,11 +416,10 @@ alternatively return nil."
 
 (defun rhombulary-value (short-var &optional report)
   "Look up a value for a generated constant.
-The SHORT-VAR should be a symbol, and more specifically one of
-`doc-dir', `user-doc-dir', `url-lookup-table', or
-`bluebox-lookup-table'. If there is no definition then try to
-load it, with an optional error REPORT on failure. Otherwise just
-return nil."
+The SHORT-VAR should be a symbol, for example one of `doc-dir',
+`user-doc-dir', `url-lookup-table', or `bluebox-lookup-table'. If there
+is no definition then try to load it, with an optional error REPORT on
+failure. Otherwise just return nil."
   (let* ((var (intern (concat "rhombulary-" rhombulary-configuration-name
                               "-" (symbol-name short-var)))))
     (if (boundp var)

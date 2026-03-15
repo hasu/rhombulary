@@ -33,12 +33,6 @@
 (require 'seq)
 (require 'subr-x)
 
-(defun rhombulary-language-family ()
-  "Resolve currently effective language family."
-  (if rhombulary-language-family-function
-      (funcall rhombulary-language-family-function)
-    rhombulary-language-family))
-
 (defun rhombulary-doc-dir-exists-p (dir)
   "Whether DIR exists with an \"index.html\" file."
   (and (file-directory-p dir)
@@ -60,10 +54,12 @@ optional string. Use any specified PLT-ROOT as the PLT_Root query
 parameter."
   (when-let* ((plt-root (or plt-root (rhombulary-doc-dir))))
     (push (list 'PLT_Root plt-root) query))
-  (when-let* ((famroot rhombulary-language-family-root))
-    (push (list 'famroot famroot) query))
-  (when-let* ((fam (rhombulary-language-family)))
-    (push (list 'fam fam) query))
+  (pcase-exhaustive (rhombulary-language-family+root)
+    (`(,fam . ,famroot)
+     (when famroot
+       (push (list 'famroot famroot) query))
+     (when fam
+       (push (list 'fam fam) query))))
   (concat
    "file://"
    path

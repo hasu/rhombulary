@@ -316,19 +316,18 @@ See `rhombulary-additional-words'.")
 (defun rhombulary-configure/racket ()
   "Configure Rhombulary for Racket."
   (rhombulary-config-apply/racket)
-  (setq rhombulary-language-family "Racket"))
+  (rhombulary-set-language-family "Racket"))
 
 ;;;###autoload
 (defun rhombulary-configure/zuo ()
   "Configure Rhombulary for Zuo."
   (rhombulary-config-apply/zuo)
-  (setq rhombulary-language-family "Zuo"))
+  (rhombulary-set-language-family "Zuo"))
 
 ;;;###autoload
 (defun rhombulary-configure/rhombus ()
   "Configure Rhombulary for Rhombus."
-  (setq rhombulary-language-family "Rhombus"
-        rhombulary-language-family-root "rhombus"))
+  (rhombulary-set-language-family "Rhombus" "rhombus"))
 
 (provide 'rhombulary-config)
 
