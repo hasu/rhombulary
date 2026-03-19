@@ -90,7 +90,7 @@ ranking.
 
       (define elt-order
         (order-compose
-         (gensym)
+         'descending-str-len-order
          (order-by-key 'len-order list? first reverse-number-order)
          (order-by-key 'str-order list? second string-order)))
 
@@ -152,9 +152,17 @@ ranking.
       (define tag (dentry-tag entry))
       (add-dentry! word entry)))
 
+  (define dentry<?
+    (let ()
+      (define dentry-order
+        (order-compose
+         'descending-dentry-order
+         (order-by-key 'rank-order dentry? dentry-rank reverse-number-order)
+         (order-by-key 'tag-order dentry? dentry-tag datum-order)))
+      (order-<? dentry-order)))
+
   (for/hash ([(word ranked-lst) grouped-dentries])
-    (define lst
-      (sort ranked-lst > #:key dentry-rank))
+    (define lst (sort ranked-lst dentry<?))
     (values word lst)))
 
 (define (display-elisp-tables [out (current-output-port)])
