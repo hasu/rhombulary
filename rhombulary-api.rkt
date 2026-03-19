@@ -136,21 +136,28 @@ ranking.
   (define exclude-module? (make-exclude-module?))
   (define module-rank (make-module-rank))
 
-  (define grouped-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-nonnegative-integer? dentry?)))
+  (define exclude-module-word?
+    (let ((re (make-multi-module-pat-re (excluded-module-words))))
+      (if (not re)
+          (lambda (_) #f)
+          (lambda (mod-str)
+            (regexp-match? re mod-str)))))
+
+  (define grouped-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-integer? dentry?)))
 
   (define (add-dentry! word entry)
     (define (update lst)
       (cons entry lst))
     (hash-update! grouped-dentries word update null))
 
-  (for ([entry (in-stream dentries)])
-    (define mod-match-str (dentry-mod-match-str entry))
-    (when (and mod-match-str (not (exclude-module? mod-match-str)))
-      (define rank (module-rank mod-match-str))
-      (set-dentry-rank! entry rank)
-      (define word (dentry-comp-word entry))
-      (define tag (dentry-tag entry))
-      (add-dentry! word entry)))
+  (for ([dentry (in-stream dentries)])
+    (define mod-match-str (dentry-mod-match-str dentry))
+    (when (or (and mod-match-str (not (exclude-module? mod-match-str)))
+              (and (dentry-module-kind dentry) (not (exclude-module-word? (dentry-comp-word dentry)))))
+      (define rank (if mod-match-str (module-rank mod-match-str) -1))
+      (set-dentry-rank! dentry rank)
+      (define word (dentry-comp-word dentry))
+      (add-dentry! word dentry)))
 
   (define dentry<?
     (let ()
@@ -223,22 +230,20 @@ ranking.
            out)
 
   ;; Returns #f if resolution fails.
-  (define (tag->mod+path+anchor tag)
+  (define (tag->mod+path+anchor dentry)
     (define-values (path anchor)
-      (xref-tag->path+anchor xref tag))
+      (dentry-path+anchor dentry xref))
     (if (not path)
-        (warn 'tag->mod+path+anchor "could not resolve tag: ~s" tag)
-        (let ()
-          (define-values (sym mod) (extract-sym+mod tag))
-          (define mod-str (module-spec-description mod))
-          (list mod-str path anchor))))
+        (warn 'tag->mod+path+anchor "could not resolve tag: ~s" (dentry-tag dentry))
+        (and-let* [mod-desc (dentry-mod-desc dentry)]
+          (list mod-desc path anchor))))
 
   (let ()
     (fprintf out "\n(defconst rhombulary-~a-url-lookup-table '(\n" config)
     (for ((dentries (in-list ranked-dentries)))
       (define mod+path+anchor-lst
-        (for/list ([entry (in-list dentries)]
-                   #:do [(define mod+path+anchor (tag->mod+path+anchor (dentry-tag entry)))]
+        (for/list ([dentry (in-list dentries)]
+                   #:do [(define mod+path+anchor (tag->mod+path+anchor dentry))]
                    #:when mod+path+anchor)
           mod+path+anchor))
       (unless (empty? mod+path+anchor-lst)
@@ -252,28 +257,11 @@ ranking.
         (fprintf out ")\n")))
     (fprintf out ")) ;; end rhombulary-~a-url-lookup-table\n" config))
 
-  (define exclude-module-word?
-    (let ((re (make-multi-module-pat-re (excluded-module-words))))
-      (if (not re)
-          (lambda (_) #f)
-          (lambda (mod-str)
-            (regexp-match? re mod-str)))))
-
-  (define mod-str-set (mutable-set))
-
-  (define (add-mod-str! mod)
-    (unless (exclude-module-word? (module-spec-match-string mod))
-      (set-add! mod-str-set (module-spec-extract-string mod))))
-
-  ;; Add some known modules that may not otherwise appear.
-  (for ((mod '((lib "racket/base.rkt"))))
-    (add-mod-str! mod))
-
   (define (get-mod+bluebox dentry)
-    (define mod (dentry-mod dentry))
-    (add-mod-str! mod)
-    (define bluebox-str (dentry-blueboxes-string dentry files->tag->offset))
-    (define mod-desc (module-spec-description mod))
+    (define mod-desc (dentry-mod-desc dentry))
+    (define bluebox-str
+      (or (dentry-blueboxes-string dentry files->tag->offset)
+          (and-let* [kind (dentry-kind dentry)] (string-append kind "\n" mod-desc))))
     (list mod-desc bluebox-str))
 
   (let ((h (make-hash)))
@@ -281,14 +269,6 @@ ranking.
     (for ((dentries (in-list ranked-dentries)))
       (define word (dentry-comp-word (car dentries)))
       (hash-set! h word (map get-mod+bluebox dentries)))
-
-    ;; Add module names also as words if not otherwise present in the
-    ;; documentation index so that completion at least will work for
-    ;; those names when typing in `require` forms.
-    (for ((str (in-set mod-str-set)))
-      (define (updater lst)
-        (or lst `((,str "module"))))
-      (hash-update! h str updater #f))
 
     ;; Add any specifically requested additional words also. Add them
     ;; with the highest priority.
@@ -313,7 +293,7 @@ ranking.
         (match-define (list mod-str bluebox-str) mod+bluebox)
         (fprintf out " (~a ~a)"
                  (string->elisp mod-str)
-                 (string->elisp (or bluebox-str mod-str))))
+                 (string->elisp (or bluebox-str ""))))
       (fprintf out ")\n"))
     (fprintf out ")) ;; end rhombulary-~a-bluebox-lookup-table\n" config))
 

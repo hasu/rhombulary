@@ -2,6 +2,7 @@
 
 (provide (struct-out dentry)
          dentry-blueboxes-string
+         dentry-mod-desc
          dentry-path+anchor
          dentry-stream)
 
@@ -27,7 +28,7 @@
                 kind ;; (or/c string? false/c)
                 module-kind ;; (or/c symbol? false/c)
                 language-families ;; (listof string?)
-                [rank #:mutable] ;; (or/c exact-nonnegative-integer? false/c)
+                [rank #:mutable] ;; (or/c exact-integer? false/c)
                 ) #:transparent)
 
 (define (bluebox->string strs)
@@ -50,12 +51,18 @@
    (if anchor (string-append "#" anchor) "")))
 
 (define (dentry-path+anchor dentry xref)
-  (define tag (dentry-tag entry))
+  (define tag (dentry-tag dentry))
   (xref-tag->path+anchor xref tag))
 
 (define (dentry-file-url dentry xref)
   (define-values (path anchor) (dentry-path+anchor dentry xref))
   (and path (path+anchor->file-url path anchor)))
+
+(define (dentry-mod-desc dentry)
+  (or (and-let* [mod (dentry-mod dentry)]
+        (module-spec-description mod))
+      (and (dentry-module-kind dentry)
+           (dentry-comp-word dentry))))
 
 ;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
 (define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)
