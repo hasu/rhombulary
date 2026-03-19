@@ -161,15 +161,18 @@ ranking.
          (order-by-key 'tag-order dentry? dentry-tag datum-order)))
       (order-<? dentry-order)))
 
-  (for/hash ([(word ranked-lst) grouped-dentries])
-    (define lst (sort ranked-lst dentry<?))
-    (values word lst)))
+  (sort
+   (for/list ([(word ranked-lst) (in-hash grouped-dentries)])
+     (define lst (sort ranked-lst dentry<?))
+     lst)
+   string<?
+   #:key (lambda (dentries) (dentry-comp-word (car dentries)))))
 
 (define (display-elisp-tables [out (current-output-port)])
   (define xref (load-collections-xref))
   (define files->tag->offset (fetch-files->tag->offset))
 
-  (define ranked-dentries (compute-ranked-dentries (dentry-stream xref)))
+  (define ranked-dentries (compute-ranked-dentries (dentry-stream xref))) ;; (listof (listof dentry?))
 
   ;; A directory that can be used to construct a document search URL
   ;; for a local Racket installation. Can be #f if not available.
@@ -231,22 +234,15 @@ ranking.
           (list mod-str path anchor))))
 
   (let ()
-    (define sorted
-      ;; (listof (cons/c string? (listof dentry?)))
-      ;; sorted by word, and dentries by rank
-      (let ((lst (for/list (((word dentries) ranked-dentries))
-                   (cons word dentries))))
-        (sort lst string<? #:key car)))
     (fprintf out "\n(defconst rhombulary-~a-url-lookup-table '(\n" config)
-    (for ((word+lst (in-list sorted)))
-      (match-define (cons str dentries) word+lst)
+    (for ((dentries (in-list ranked-dentries)))
       (define mod+path+anchor-lst
         (for/list ([entry (in-list dentries)]
                    #:do [(define mod+path+anchor (tag->mod+path+anchor (dentry-tag entry)))]
                    #:when mod+path+anchor)
           mod+path+anchor))
       (unless (empty? mod+path+anchor-lst)
-        (fprintf out "(~a" (string->elisp str))
+        (fprintf out "(~a" (string->elisp (dentry-comp-word (car dentries))))
         (for ([mod+path+anchor (in-list mod+path+anchor-lst)])
           (match-define (list mod-str path anchor) mod+path+anchor)
           (fprintf out " (~a ~a ~a)"
@@ -282,7 +278,8 @@ ranking.
 
   (let ((h (make-hash)))
     ;; Fetch bluebox strings, for each module.
-    (for (((word dentries) ranked-dentries))
+    (for ((dentries (in-list ranked-dentries)))
+      (define word (dentry-comp-word (car dentries)))
       (hash-set! h word (map get-mod+bluebox dentries)))
 
     ;; Add module names also as words if not otherwise present in the
