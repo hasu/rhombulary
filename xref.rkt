@@ -23,9 +23,11 @@
                 comp-word ;; string?, for completion
                 tag ;; sexp
                 mod ;; (or/c sexp false/c)
+                mod-match-str ;; (or/c string? false/c)
                 kind ;; (or/c string? false/c)
                 module-kind ;; (or/c symbol? false/c)
                 language-families ;; (listof string?)
+                [rank #:mutable] ;; (or/c exact-nonnegative-integer? false/c)
                 ) #:transparent)
 
 (define (bluebox->string strs)
@@ -34,8 +36,8 @@
         strs)
    "\n"))
 
-;; Some definitions (e.g., in SRFI) have documentation, but no
-;; blueboxes data, and #f is returned in such cases.
+;; Some definitions (e.g., those in srfi/13) have documentation, but
+;; no blueboxes data, and #f is returned in such cases.
 (define (dentry-blueboxes-string dentry files->tag->offset)
   (define tag (dentry-tag dentry))
   (define strs (fetch-strs-for-single-tag files->tag->offset tag))
@@ -75,6 +77,7 @@
         (define word (car words))
         (define tag (entry-tag entry))
         (define-values (sym mod) (extract-sym+mod tag))
+        (define mod-match-str (and mod (module-spec-match-string mod)))
         (define module-kind (hash-ref extras 'module-kind #f))
         (define comp-word
           (or (and module-kind word)
@@ -85,7 +88,7 @@
                            (and module-kind (format "~a module" module-kind))))
           (define fams (extras-language-families extras))
           (when kind
-            (return (dentry word comp-word tag mod kind module-kind fams)))))))
+            (return (dentry word comp-word tag mod mod-match-str kind module-kind fams #f)))))))
 
   (stream-returning do-entry (in-list (xref-index xref))))
 

@@ -80,7 +80,7 @@ ranking.
           "|")
          ")"))))
 
-(define (compute-ranked-dentries dentries)
+(define (make-module-rank)
   (define included-modules+rank
     (let ()
       (define len-prefixed
@@ -103,6 +103,18 @@ ranking.
          (cons re rank))
        (sort len-prefixed less-than?))))
 
+  (define (module-rank mod-match-str)
+    (or
+     (ormap
+      (lambda (re+rank)
+        (match-define (cons re rank) re+rank)
+        (and (regexp-match? re mod-match-str) rank))
+      included-modules+rank)
+     0))
+
+  module-rank)
+
+(define (make-exclude-module?)
   (define included-modules-re
     (make-multi-module-pat-re (included-modules)))
 
@@ -112,42 +124,37 @@ ranking.
   (define exclude-module?
     (if (not (or included-modules-re excluded-modules-re))
         (lambda (_) #f)
-        (lambda (mod)
-          (define str (module-spec-match-string mod))
+        (lambda (mod-match-str)
           (or (and included-modules-re
-                   (not (regexp-match? included-modules-re str)))
+                   (not (regexp-match? included-modules-re mod-match-str)))
               (and excluded-modules-re
-                   (regexp-match? excluded-modules-re str))))))
+                   (regexp-match? excluded-modules-re mod-match-str))))))
 
-  (define (module-rank mod)
-    (define str (module-spec-match-string mod))
-    (or
-     (ormap
-      (lambda (re+rank)
-        (match-define (cons re rank) re+rank)
-        (and (regexp-match? re str) rank))
-      included-modules+rank)
-     0))
+  exclude-module?)
 
-  (define ranked-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-nonnegative-integer? dentry?)))
+(define (compute-ranked-dentries dentries)
+  (define exclude-module? (make-exclude-module?))
+  (define module-rank (make-module-rank))
 
-  (define (add-dentry! word mod entry)
-    (unless (exclude-module? mod)
-      (define (update lst)
-        (define rank (module-rank mod))
-        (cons (cons rank entry) lst))
-      (hash-update! ranked-dentries word update null)))
+  (define grouped-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-nonnegative-integer? dentry?)))
+
+  (define (add-dentry! word entry)
+    (define (update lst)
+      (cons entry lst))
+    (hash-update! grouped-dentries word update null))
 
   (for ([entry (in-stream dentries)])
-    (define mod (dentry-mod entry))
-    (when mod
+    (define mod-match-str (dentry-mod-match-str entry))
+    (when (and mod-match-str (not (exclude-module? mod-match-str)))
+      (define rank (module-rank mod-match-str))
+      (set-dentry-rank! entry rank)
       (define word (dentry-comp-word entry))
       (define tag (dentry-tag entry))
-      (add-dentry! word mod entry)))
+      (add-dentry! word entry)))
 
-  (for/hash ([(word ranked-lst) ranked-dentries])
+  (for/hash ([(word ranked-lst) grouped-dentries])
     (define lst
-      (map cdr (sort ranked-lst > #:key car)))
+      (sort ranked-lst > #:key dentry-rank))
     (values word lst)))
 
 (define (display-elisp-tables [out (current-output-port)])
