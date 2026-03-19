@@ -61,22 +61,6 @@
        (provide/contract [name contract])))))
 
 (define-syntax-rule*
-  (concrete-struct* nm rest ...)
-  (begin
-    (struct nm rest ...)
-    (provide (struct-out nm))))
-
-(define-syntax-rule*
-  (abstract-struct nm rest ...)
-  (struct nm rest ... #:constructor-name ctor))
-
-(define-syntax-rule*
-  (abstract-struct* nm rest ...)
-  (begin
-    (struct nm rest ... #:constructor-name ctor)
-    (provide (except-out (struct-out nm) ctor))))
-
-(define-syntax-rule*
   (require* spec ...)
   (begin
     (require spec ...)
@@ -86,26 +70,21 @@
 ;;; binding conveniences
 ;;; 
 
-(define-syntax* if-let
+(define-syntax* and-let*
   (syntax-rules ()
-    ((_ n c t e)
-     (let ((n c))
-       (if n t e)))))
-
-(define-syntax* let-and
-  (syntax-rules ()
-    ((_ e) e)
-    ((_ n v more ...)
-     (let ((n v))
-       (and n (let-and more ...))))))
+    [(_ e)
+     e]
+    [(_ [x v] more ...)
+     (let ((x v))
+       (and x (and-let* more ...)))]))
 
 ;;; 
 ;;; printing conveniences
 ;;; 
 
-(define* (warn form . vs)
+(define* (warn who form . vs)
   (apply fprintf (current-error-port)
-         (string-append "WARNING: " form "\n") vs))
+         (string-append "WARNING in ~a: " form "\n") who vs))
 
 ;;; 
 ;;; matching conveniences

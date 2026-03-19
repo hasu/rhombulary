@@ -1,0 +1,97 @@
+#lang racket/base
+
+(provide (struct-out dentry)
+         dentry-blueboxes-string
+         dentry-path+anchor
+         dentry-stream)
+
+(require racket/match
+         racket/pretty
+         racket/stream
+         racket/string
+         scribble/xref
+         scribble/manual-struct
+         setup/xref
+         "module-path.rkt"
+         "racket-blueboxes.rkt"
+         "stream.rkt"
+         "util.rkt")
+
+;; Dictionary entry.
+(struct dentry (
+                disp-word ;; string?, for display
+                comp-word ;; string?, for completion
+                tag ;; sexp
+                mod ;; (or/c sexp false/c)
+                kind ;; (or/c string? false/c)
+                module-kind ;; (or/c symbol? false/c)
+                language-families ;; (listof string?)
+                ) #:transparent)
+
+(define (bluebox->string strs)
+  (string-join
+   (map (lambda (str) (regexp-replace* #rx"\u00a0" str " "))
+        strs)
+   "\n"))
+
+;; Some definitions (e.g., in SRFI) have documentation, but no
+;; blueboxes data, and #f is returned in such cases.
+(define (dentry-blueboxes-string dentry files->tag->offset)
+  (define tag (dentry-tag dentry))
+  (define strs (fetch-strs-for-single-tag files->tag->offset tag))
+  (and strs (bluebox->string strs)))
+
+(define (path+anchor->file-url path anchor)
+  (string-append
+   "file://"
+   (path->string path)
+   (if anchor (string-append "#" anchor) "")))
+
+(define (dentry-path+anchor dentry xref)
+  (define tag (dentry-tag entry))
+  (xref-tag->path+anchor xref tag))
+
+(define (dentry-file-url dentry xref)
+  (define-values (path anchor) (dentry-path+anchor dentry xref))
+  (and path (path+anchor->file-url path anchor)))
+
+;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
+(define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)
+  (cond
+    ((exported-index-desc*? desc) (exported-index-desc*-extras desc))
+    ((index-desc? desc) (index-desc-extras desc))
+    (else #hasheq())))
+
+(define (extras-language-families extras)
+  (hash-ref extras 'language-family '("Racket")))
+
+(define (dentry-stream xref)
+  (define (do-entry return entry)
+    (define desc (entry-desc entry))
+    (define extras (entry-desc-extras desc))
+    (unless (or (hash-ref extras 'hidden? #f) (hash-ref extras 'part? #f))
+      (define words (entry-words entry))
+      (when (null? (cdr words))
+        (define word (car words))
+        (define tag (entry-tag entry))
+        (define-values (sym mod) (extract-sym+mod tag))
+        (define module-kind (hash-ref extras 'module-kind #f))
+        (define comp-word
+          (or (and module-kind word)
+              (and sym (symbol->string sym))
+              word))
+        (unless (regexp-match? #px"\\s" comp-word)
+          (define kind (or (hash-ref extras 'kind #f)
+                           (and module-kind (format "~a module" module-kind))))
+          (define fams (extras-language-families extras))
+          (when kind
+            (return (dentry word comp-word tag mod kind module-kind fams)))))))
+
+  (stream-returning do-entry (in-list (xref-index xref))))
+
+#;
+(let ()
+  (define xref (load-collections-xref))
+  (define s (dentry-stream xref))
+  (for ((entry (stream-take s 7)))
+    (writeln entry)))

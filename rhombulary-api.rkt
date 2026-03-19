@@ -23,12 +23,12 @@ ranking.
 
 (require racket/file racket/function racket/list
          racket/match racket/path racket/pretty
-         racket/set racket/string racket/syntax
+         racket/set racket/stream racket/string racket/syntax
          data/order
          scribble/xref
          setup/dirs setup/xref
          "elisp.rkt" "module-path.rkt" "order.rkt"
-         "racket-blueboxes.rkt" "util.rkt")
+         "racket-blueboxes.rkt" "util.rkt" "xref.rkt")
 
 (define configuration-name (make-parameter "generic"))
 (define ranked-modules (make-parameter null))
@@ -80,7 +80,7 @@ ranking.
           "|")
          ")"))))
 
-(define (compute-ranked-tags files->tag->offset)
+(define (compute-ranked-dentries dentries)
   (define included-modules+rank
     (let ()
       (define len-prefixed
@@ -129,29 +129,33 @@ ranking.
       included-modules+rank)
      0))
 
-  (define ranked-tags (make-hasheq))
+  (define ranked-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-nonnegative-integer? dentry?)))
 
-  (define (add-tag! sym mod tag)
+  (define (add-dentry! word mod entry)
     (unless (exclude-module? mod)
       (define (update lst)
         (define rank (module-rank mod))
-        (cons (cons rank tag) lst))
-      (hash-update! ranked-tags sym update null)))
+        (cons (cons rank entry) lst))
+      (hash-update! ranked-dentries word update null)))
 
-  (for ([entry (in-list files->tag->offset)])
-    (define tag->offset (third entry))
-    (for ([(tag offset) tag->offset])
-      (define sym+mod (extract-sym+mod tag))
-      (when sym+mod
-        (match-define (list sym mod) sym+mod)
-        (add-tag! sym mod tag))))
+  (for ([entry (in-stream dentries)])
+    (define mod (dentry-mod entry))
+    (when mod
+      (define word (dentry-comp-word entry))
+      (define tag (dentry-tag entry))
+      (add-dentry! word mod entry)))
 
-  (for/hash (((k ranked-lst) ranked-tags))
+  (for/hash ([(word ranked-lst) ranked-dentries])
     (define lst
       (map cdr (sort ranked-lst > #:key car)))
-    (values k lst)))
+    (values word lst)))
 
 (define (display-elisp-tables [out (current-output-port)])
+  (define xref (load-collections-xref))
+  (define files->tag->offset (fetch-files->tag->offset))
+
+  (define ranked-dentries (compute-ranked-dentries (dentry-stream xref)))
+
   ;; A directory that can be used to construct a document search URL
   ;; for a local Racket installation. Can be #f if not available.
   (define doc-dir (find-doc-dir))
@@ -200,37 +204,30 @@ ranking.
               "Language families and family roots.")
            out)
 
-  (define files->tag->offset
-    (fetch-files->tag->offset))
-
-  (define ranked-tags (compute-ranked-tags files->tag->offset))
-
-  (define xref (load-collections-xref))
-
   ;; Returns #f if resolution fails.
   (define (tag->mod+path+anchor tag)
     (define-values (path anchor)
       (xref-tag->path+anchor xref tag))
     (if (not path)
-        (warn "could not resolve tag ~s" tag)
+        (warn 'tag->mod+path+anchor "could not resolve tag: ~s" tag)
         (let ()
-          (match-define (list sym mod) (extract-sym+mod tag))
+          (define-values (sym mod) (extract-sym+mod tag))
           (define mod-str (module-spec-description mod))
           (list mod-str path anchor))))
 
   (let ()
     (define sorted
-      ;; (listof (cons/c string? (listof tag)))
-      ;; sorted by symbol, and tags by rank
-      (let ((lst (for/list (((sym tags) ranked-tags))
-                   (cons (symbol->string sym) tags))))
+      ;; (listof (cons/c string? (listof dentry?)))
+      ;; sorted by word, and dentries by rank
+      (let ((lst (for/list (((word dentries) ranked-dentries))
+                   (cons word dentries))))
         (sort lst string<? #:key car)))
     (fprintf out "\n(defconst rhombulary-~a-url-lookup-table '(\n" config)
-    (for ((entry (in-list sorted)))
-      (match-define (cons str tags) entry)
+    (for ((word+lst (in-list sorted)))
+      (match-define (cons str dentries) word+lst)
       (define mod+path+anchor-lst
-        (for/list ([tag (in-list tags)]
-                   #:do [(define mod+path+anchor (tag->mod+path+anchor tag))]
+        (for/list ([entry (in-list dentries)]
+                   #:do [(define mod+path+anchor (tag->mod+path+anchor (dentry-tag entry)))]
                    #:when mod+path+anchor)
           mod+path+anchor))
       (unless (empty? mod+path+anchor-lst)
@@ -261,25 +258,17 @@ ranking.
   (for ((mod '((lib "racket/base.rkt"))))
     (add-mod-str! mod))
 
-  (define (get-tag-mod+bluebox tag)
-    (match-define (list sym mod) (extract-sym+mod tag))
-
+  (define (get-mod+bluebox dentry)
+    (define mod (dentry-mod dentry))
     (add-mod-str! mod)
-
-    (define strs
-      (map
-       (lambda (str) (regexp-replace* #rx"\u00a0" str " "))
-       (fetch-strs-for-single-tag files->tag->offset tag)))
-    (define bluebox-str (string-join strs "\n"))
-
+    (define bluebox-str (dentry-blueboxes-string dentry files->tag->offset))
     (define mod-desc (module-spec-description mod))
     (list mod-desc bluebox-str))
 
   (let ((h (make-hash)))
     ;; Fetch bluebox strings, for each module.
-    (for (((sym tags) ranked-tags))
-      (hash-set! h (symbol->string sym)
-                 (map get-tag-mod+bluebox tags)))
+    (for (((word dentries) ranked-dentries))
+      (hash-set! h word (map get-mod+bluebox dentries)))
 
     ;; Add module names also as words if not otherwise present in the
     ;; documentation index so that completion at least will work for
@@ -312,7 +301,7 @@ ranking.
         (match-define (list mod-str bluebox-str) mod+bluebox)
         (fprintf out " (~a ~a)"
                  (string->elisp mod-str)
-                 (string->elisp bluebox-str)))
+                 (string->elisp (or bluebox-str mod-str))))
       (fprintf out ")\n"))
     (fprintf out ")) ;; end rhombulary-~a-bluebox-lookup-table\n" config))
 
@@ -334,6 +323,12 @@ ranking.
       #:exists 'truncate/replace)))
 
 (module+ main
+  (require racket/cmdline)
+  (command-line
+   #:once-each
+   [("-w" "--warn")
+    "warn about more things"
+    (warn-about-unsupported? #t)])
   (display-elisp-tables))
 
 #|

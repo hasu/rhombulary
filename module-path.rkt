@@ -6,20 +6,24 @@
 (require racket/list racket/match
          "util.rkt")
 
+(define* warn-about-unsupported? (make-parameter #f))
+
 (define* (extract-sym+mod tag)
   (match tag
     [(list (and (or 'def 'form) kind) (list (? list? mod) (? symbol? sym)))
-     (list sym mod)]
+     (values sym mod)]
     [(list (and 'meth kind) (list (list (? list? mod) (? symbol? iface)) (? symbol? sym)))
-     (list sym mod)]
+     (values sym mod)]
     [(list (and 'constructor kind) (list (? list? mod) (? symbol? sym)))
-     (list sym mod)]
+     (values sym mod)]
     [(list (and 'sig-val kind) (list (? list? mod) (? symbol? iface) (? symbol? sym)))
-     (list sym mod)]
-    [(cons (or 'idx 'xrepl) _) ;; ignored
-     #f]
+     (values sym mod)]
+    [(cons (or 'idx 'mod-path 'tech 'xrepl) _) ;; ignored
+     (values #f #f)]
     [_ ;; unknown
-     #f]))
+     (when (warn-about-unsupported?)
+       (warn 'extract-sym+mod "unrecognized tag: ~s" tag))
+     (values #f #f)]))
 
 (define (strip-extension s)
   (let ((r (regexp-match #rx"^(.*)[.][^./]+$" s)))
@@ -30,7 +34,7 @@
   (if r (second r) s))
 
 (define (rkt-basename-no-main str)
-  (or (let-and bn (strip-extension str) (strip-any-main bn))
+  (or (and-let* [bn (strip-extension str)] (strip-any-main bn))
       str))
 
 ;; Extracts a string against which to match module path patterns.
