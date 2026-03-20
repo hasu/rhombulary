@@ -48,15 +48,6 @@
     ((list 'submod main-mod (? symbol?))
      (module-spec-match-string main-mod))))
 
-(define* (module-spec-extract-string x)
-  (match x
-    [(list 'lib (? string? str))
-     (rkt-basename-no-main str)]
-    [(list 'quote (? symbol? sym))
-     (string-append "'" (symbol->string sym))]
-    ((list 'submod main-mod (? symbol? sym))
-     (module-spec-extract-string main-mod))))
-
 (define* (module-spec-description x)
   (match x
     [(list 'lib (? string? str))
@@ -70,7 +61,6 @@
 
 (module* main #f
   (define fs (list module-spec-match-string
-                   module-spec-extract-string
                    module-spec-description))
 
   (define (g mod)
@@ -84,7 +74,7 @@
 
 #|
 
-Copyright (c) 2013-2025 University of Bergen and the authors
+Copyright (c) 2013-2026 University of Bergen and the authors
 
 Authors: Tero Hasu
 
