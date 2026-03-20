@@ -1,15 +1,11 @@
 #lang racket/base
 
-(provide (struct-out dentry)
-         dentry-blueboxes-string
-         dentry-mod-desc
-         dentry-path+anchor
-         dentry-stream)
-
-(require racket/match
+(require racket/contract
+         racket/match
          racket/pretty
          racket/stream
          racket/string
+         scribble/core
          scribble/xref
          scribble/manual-struct
          setup/xref
@@ -17,6 +13,24 @@
          "racket-blueboxes.rkt"
          "stream.rkt"
          "util.rkt")
+
+(provide (contract-out
+          [dentry? (-> any/c boolean?)]
+          [dentry-disp-word (-> dentry? string?)] ;; for display
+          [dentry-comp-word (-> dentry? string?)] ;; for completion
+          [dentry-tag (-> dentry? tag?)]
+          [dentry-mod (-> dentry? (or/c list? false/c))]
+          [dentry-mod-match-str (-> dentry? (or/c string? false/c))]
+          [dentry-kind (-> dentry? (or/c string? false/c))]
+          [dentry-module-kind (-> dentry? (or/c symbol? false/c))]
+          [dentry-language-families (-> dentry? (listof string?))]
+          [dentry-rank (-> dentry? (or/c exact-integer? false/c))]
+          [set-dentry-rank! (-> dentry? exact-integer? any)]
+          [dentry-blueboxes-string (-> dentry? list? (or/c string? false/c))]
+          [dentry-mod-desc (-> dentry? (or/c string? false/c))]
+          [dentry-path+anchor (-> dentry? xref? (values (or/c path? false/c) (or/c string? false/c)))]
+          [dentry-stream (-> xref? stream?)]
+          ))
 
 ;; Dictionary entry.
 (struct dentry (
