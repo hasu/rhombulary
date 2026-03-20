@@ -305,7 +305,7 @@ See `rhombulary-additional-words'.")
 
 (rhombulary-define-config
  "Zuo"
- (append '("zuo-doc" "zuo" "**/zuo") rhombulary-ranked-modules/racket/default) ;; rhombulary-ranked-modules
+ '("zuo-doc/fake-kernel" "zuo-doc/fake-zuo" "zuo-doc/fake-zuo-hygienic" "zuo-doc" "zuo" "**/zuo") ;; rhombulary-ranked-modules
  '("zuo-doc" "zuo" "**/zuo") ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules
  '("**/private") ;; rhombulary-excluded-module-words
