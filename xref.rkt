@@ -116,8 +116,7 @@
           (define kind (or (hash-ref extras 'kind #f)
                            (and module-kind (format "~a module" module-kind))))
           (define fams (extras-language-families extras))
-          (when kind
-            (return (dentry word comp-word tag mod mod-match-str kind module-kind fams #f)))))))
+          (return (dentry word comp-word tag mod mod-match-str kind module-kind fams #f))))))
 
   (stream-returning do-entry (in-list (xref-index xref))))
 
