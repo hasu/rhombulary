@@ -258,10 +258,12 @@ ranking.
     (fprintf out ")) ;; end rhombulary-~a-url-lookup-table\n" config))
 
   (define (get-mod+bluebox dentry)
-    (define mod-desc (dentry-mod-desc dentry))
+    (define mod-desc (or (dentry-mod-desc dentry) "not exported"))
     (define bluebox-str
       (or (dentry-blueboxes-string dentry files->tag->offset)
-          (and-let* [kind (dentry-kind dentry)] (string-append kind "\n" mod-desc))))
+          (let ((kind (dentry-kind dentry))
+                (word (dentry-disp-word dentry)))
+            (string-append (or kind "") "\n" word))))
     (list mod-desc bluebox-str))
 
   (let ((h (make-hash)))
