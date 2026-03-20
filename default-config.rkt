@@ -107,6 +107,6 @@ testing the CLI tool directly.
     ,default-ranked-modules ;; ranked-modules
     () ;; included-modules
     ,default-excluded-modules ;; excluded-modules
-    ("**/private") ;; excluded-module-words
+    #f ;; ranked-as-included-modules
     () ;; additional-words
     ))

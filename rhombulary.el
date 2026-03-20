@@ -74,14 +74,14 @@ may contain \"*\" and \"**\" wildcards."
   :local t
   :group 'rhombulary)
 
-(defcustom rhombulary-excluded-module-words nil
-  "Module paths to exclude from content assist.
-Module paths matching any of the specified patterns will not be
-given a synthesized \"module\" entry to accompany words from
-blueboxes data. As for `rhombulary-included-modules', the patterns
-are prefix patterns, and may contain \"*\" and \"**\" wildcards."
-  :type '(repeat string)
-  :safe (lambda (lst) (cl-every #'stringp lst))
+(defcustom rhombulary-ranked-as-included-modules nil
+  "Whether only ranked modules should be included.
+If non-nil then only symbols exported from modules matching
+`rhombulary-ranked-modules' prefix patterns will be included. If
+`rhombulary-included-modules' is also non-nil then a union of the two
+sets of patterns will be used to determine inclusion."
+  :type 'boolean
+  :safe #'booleanp
   :local t
   :group 'rhombulary)
 
@@ -106,12 +106,12 @@ path), and its (hover) help text."
 
 (defcustom rhombulary-configuration-name "generic"
   "Generator configuration name.
-Used in naming the Emacs Lisp file and the definitions it
-contains. The identifier should be different for different
-generator configurations, also consisting of
-`rhombulary-included-modules', `rhombulary-excluded-modules',
-`rhombulary-ranked-modules', `rhombulary-excluded-module-words',
-and `rhombulary-additional-words'."
+Used in naming the Emacs Lisp file and the definitions it contains. The
+identifier should be different for different generator configurations,
+also consisting of `rhombulary-included-modules',
+`rhombulary-excluded-modules', `rhombulary-ranked-modules',
+`rhombulary-ranked-as-included-modules', and
+`rhombulary-additional-words'."
   :type 'string
   :safe #'rhombulary-configuration-name-p
   :local t
@@ -299,7 +299,9 @@ are."
              (mapconcat
               (lambda (elt) (rhombulary-sub--to-racket elt))
               exp " ")
-             ")"))))
+             ")"))
+    (`true "#t")
+    (`false "#f")))
 
 ;;;###autoload
 (defun rhombulary-generate (&optional file report)
@@ -321,7 +323,7 @@ partially) generated file intact."
               (ranked-modules . ,rhombulary-ranked-modules)
               (included-modules . ,rhombulary-included-modules)
               (excluded-modules . ,rhombulary-excluded-modules)
-              (excluded-module-words . ,rhombulary-excluded-module-words)
+              (ranked-as-included-modules . ,(if rhombulary-ranked-as-included-modules 'true 'false))
               (additional-words . ,rhombulary-additional-words)
               (write-elisp-tables-to-file . ,out-file))))
       (with-temp-buffer

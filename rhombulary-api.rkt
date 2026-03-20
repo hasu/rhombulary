@@ -17,7 +17,7 @@ ranking.
 
 (provide configuration-name
          ranked-modules included-modules excluded-modules
-         excluded-module-words
+         ranked-as-included-modules
          additional-words feature-name provide-feature?
          display-elisp-tables write-elisp-tables-to-file)
 
@@ -33,8 +33,8 @@ ranking.
 (define configuration-name (make-parameter "generic"))
 (define ranked-modules (make-parameter null))
 (define included-modules (make-parameter null))
+(define ranked-as-included-modules (make-parameter #f))
 (define excluded-modules (make-parameter null))
-(define excluded-module-words (make-parameter null))
 (define additional-words (make-parameter null))
 (define feature-name (make-parameter #f))
 (define provide-feature? (make-parameter #f))
@@ -64,24 +64,24 @@ ranking.
        [(string-prefix? x "*") ".*"]
        [else (regexp-quote x)]))))
 
-(define (make-module-pat-re pat)
+(define ((make-module-pat-re rq) pat)
   (if (string-prefix? pat "'")
-      (string-append (regexp-quote-expand-wildcards pat) "$")
-      (string-append (regexp-quote-expand-wildcards pat) "[./]")))
+      (string-append (rq pat) "$")
+      (string-append (rq pat) "(?:[./]|$)")))
 
-;; Returns #f if the argument list is empty, or a regexp otherwise.
-(define (make-multi-module-pat-re lst)
-  (and (not (null? lst))
-       (regexp
-        (string-append
-         "^(?:"
-         (string-join
-          (map make-module-pat-re lst)
-          "|")
-         ")"))))
+(define (make-multi-module-pat-re wild-lst [lit-lst '()])
+  (regexp
+   (string-append
+    "^(?:"
+    (string-join
+     (append
+      (map (make-module-pat-re regexp-quote-expand-wildcards) wild-lst)
+      (map (make-module-pat-re regexp-quote) lit-lst))
+     "|")
+    ")")))
 
 (define (make-module-rank)
-  (define included-modules+rank
+  (define modules-re+rank
     (let ()
       (define len-prefixed
         (for/list ((str (in-list (reverse (ranked-modules))))
@@ -99,7 +99,7 @@ ranking.
       (map
        (lambda (x)
          (match-define (list _ pat rank) x)
-         (define re (regexp (string-append "^" (make-module-pat-re pat))))
+         (define re (regexp (string-append "^" ((make-module-pat-re regexp-quote) pat))))
          (cons re rank))
        (sort len-prefixed less-than?))))
 
@@ -109,17 +109,22 @@ ranking.
       (lambda (re+rank)
         (match-define (cons re rank) re+rank)
         (and (regexp-match? re mod-match-str) rank))
-      included-modules+rank)
+      modules-re+rank)
      0))
 
   module-rank)
 
 (define (make-exclude-module?)
   (define included-modules-re
-    (make-multi-module-pat-re (included-modules)))
+    (let ((ims (included-modules))
+          (ranked? (ranked-as-included-modules)))
+      (and (or ranked? (not (null? ims)))
+           (make-multi-module-pat-re ims (if ranked? (ranked-modules) null)))))
 
   (define excluded-modules-re
-    (make-multi-module-pat-re (excluded-modules)))
+    (let ((ems (excluded-modules)))
+      (and (not (null? ems))
+           (make-multi-module-pat-re (excluded-modules)))))
 
   (define exclude-module?
     (if (not (or included-modules-re excluded-modules-re))
@@ -136,13 +141,6 @@ ranking.
   (define exclude-module? (make-exclude-module?))
   (define module-rank (make-module-rank))
 
-  (define exclude-module-word?
-    (let ((re (make-multi-module-pat-re (excluded-module-words))))
-      (if (not re)
-          (lambda (_) #f)
-          (lambda (mod-str)
-            (regexp-match? re mod-str)))))
-
   (define grouped-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-integer? dentry?)))
 
   (define (add-dentry! word entry)
@@ -152,8 +150,10 @@ ranking.
 
   (for ([dentry (in-stream dentries)])
     (define mod-match-str (dentry-mod-match-str dentry))
-    (when (or (and mod-match-str (not (exclude-module? mod-match-str)))
-              (and (dentry-mod-path? dentry) (not (exclude-module-word? (dentry-comp-word dentry)))))
+    (when (if mod-match-str
+              (not (exclude-module? mod-match-str))
+              (and (dentry-mod-path? dentry)
+                   (not (exclude-module? (dentry-comp-word dentry)))))
       (define rank (if mod-match-str (module-rank mod-match-str) -1))
       (set-dentry-rank! dentry rank)
       (define word (dentry-comp-word dentry))
@@ -205,7 +205,7 @@ ranking.
                    (assignment ranked-modules)
                    (assignment included-modules)
                    (assignment excluded-modules)
-                   (assignment excluded-module-words)
+                   (assignment ranked-as-included-modules)
                    (assignment additional-words))))
 
   (writeln `(defconst ,(format-symbol "rhombulary-~a-doc-dir" config)

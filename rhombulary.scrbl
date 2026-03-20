@@ -43,8 +43,8 @@ A parameter of module path prefix patterns for choosing the definitions to be in
 A parameter of module path prefix patterns for choosing the definitions to be excluded from the generated dictionary.
 }
 
-@defparam+emacs[excluded-module-words lst (listof string?) #:value '("**/private")]{
-A parameter of module path prefix patterns for choosing the modules to exclude from the dictionary. Even if a module (path) has no documentation, the generator still includes its name in the output to support module name completion, and this parameter can be used to exclude module paths that should not be included. Submodules specifications are always excluded.
+@defparam+emacs[ranked-as-included-modules flag boolean? #:value #f]{
+A parameter indicating whether @racket[ranked-modules] should also be @racket[included-modules]. If this flag is true then only definitions from from @racket[ranked-modules] and any @racket[included-modules] will included in the generated dictionary.
 }
 
 @defparam+emacs[additional-words lst (listof (list/c string? string? string?)) #:value null]{

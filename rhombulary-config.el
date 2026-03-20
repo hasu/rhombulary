@@ -23,13 +23,13 @@
 
 (require 'rhombulary)
 
-(defmacro rhombulary-define-config (lang rm im em emw aw)
+(defmacro rhombulary-define-config (lang rm im em raim aw)
   "Define a generator configuration for a language.
-LANG is a language name (e.g., \"Rhombus\"). RM, IM, EM, EMW, and AW are
+LANG is a language name (e.g., \"Rhombus\"). RM, IM, EM, RAIM, and AW are
 expressions giving the LANG specific initial values of the configuration
 parameters `rhombulary-ranked-modules', `rhombulary-included-modules',
-`rhombulary-excluded-modules', `rhombulary-excluded-module-words', and
-`rhombulary-additional-words'."
+`rhombulary-excluded-modules', `rhombulary-ranked-as-included-modules',
+and `rhombulary-additional-words'."
   (let* ((name (downcase lang))
          (name (save-match-data
                  (while (string-match "[^a-z0-9-]+" name)
@@ -39,7 +39,7 @@ parameters `rhombulary-ranked-modules', `rhombulary-included-modules',
          (rm-sym (intern (concat "rhombulary-ranked-modules/" name)))
          (im-sym (intern (concat "rhombulary-included-modules/" name)))
          (em-sym (intern (concat "rhombulary-excluded-modules/" name)))
-         (emw-sym (intern (concat "rhombulary-excluded-module-words/" name)))
+         (raim-sym (intern (concat "rhombulary-ranked-as-included-modules/" name)))
          (aw-sym (intern (concat "rhombulary-additional-words/" name))))
     `(progn
        (defgroup ,group nil
@@ -67,11 +67,12 @@ parameters `rhombulary-ranked-modules', `rhombulary-included-modules',
          :type '(repeat string)
          :group ',group)
 
-       (defcustom ,emw-sym
-         ,emw
-         ,(concat "Module paths to exclude for " lang ".\n"
-                  "See `rhombulary-excluded-module-words'.")
-         :type '(repeat string)
+       (defcustom ,raim-sym
+         ,raim
+         ,(concat "Whether include only ranked modules for " lang ".\n"
+                  "That is in addition to any `rhombulary-included-modules'.\n"
+                  "See `rhombulary-ranked-as-included-modules'.")
+         :type 'boolean
          :group ',group)
 
        (defcustom ,aw-sym
@@ -90,7 +91,7 @@ parameters `rhombulary-ranked-modules', `rhombulary-included-modules',
           rhombulary-ranked-modules ,rm-sym
           rhombulary-included-modules ,im-sym
           rhombulary-excluded-modules ,em-sym
-          rhombulary-excluded-module-words ,emw-sym
+          rhombulary-ranked-as-included-modules ,raim-sym
           rhombulary-additional-words ,aw-sym)))))
 
 (defconst rhombulary-ranked-modules/racket/default
@@ -299,7 +300,7 @@ See `rhombulary-additional-words'.")
  rhombulary-ranked-modules/racket/default ;; rhombulary-ranked-modules
  nil ;; rhombulary-included-modules
  rhombulary-excluded-modules/racket/default ;; rhombulary-excluded-modules
- '("**/private") ;; rhombulary-excluded-module-words
+ nil ;; rhombulary-ranked-as-included-modules
  rhombulary-additional-words/racket/default ;; rhombulary-additional-words
  )
 
@@ -308,7 +309,7 @@ See `rhombulary-additional-words'.")
  '("zuo-doc/fake-kernel" "zuo-doc/fake-zuo" "zuo-doc/fake-zuo-hygienic" "zuo-doc" "zuo" "**/zuo") ;; rhombulary-ranked-modules
  '("zuo-doc" "zuo" "**/zuo") ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules
- '("**/private") ;; rhombulary-excluded-module-words
+ t ;; rhombulary-ranked-as-included-modules
  rhombulary-additional-words/zuo/default ;; rhombulary-additional-words
  )
 

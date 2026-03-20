@@ -54,7 +54,7 @@ EOF
      (lambda (set-option value)
        (set-option value))
      (list configuration-name ranked-modules included-modules
-           excluded-modules excluded-module-words additional-words)
+           excluded-modules ranked-as-included-modules additional-words)
      (dynamic-require config-rkt 'the-default-config))]
    [("-f" "--file")
     output_file
