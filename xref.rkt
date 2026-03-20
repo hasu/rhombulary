@@ -20,14 +20,14 @@
           [dentry-comp-word (-> dentry? string?)] ;; for completion
           [dentry-tag (-> dentry? tag?)]
           [dentry-mod (-> dentry? (or/c list? false/c))]
-          [dentry-mod-match-str (-> dentry? (or/c string? false/c))]
+          [dentry-mod-path? (-> dentry? boolean?)]
+          [dentry-mod-match-str (-> dentry? (or/c string? false/c))] ;; for matching
+          [dentry-mod-desc (-> dentry? string?)]
           [dentry-kind (-> dentry? (or/c string? false/c))]
-          [dentry-module-kind (-> dentry? (or/c symbol? false/c))]
           [dentry-language-families (-> dentry? (listof string?))]
           [dentry-rank (-> dentry? (or/c exact-integer? false/c))]
           [set-dentry-rank! (-> dentry? exact-integer? any)]
           [dentry-blueboxes-string (-> dentry? list? (or/c string? false/c))]
-          [dentry-mod-desc (-> dentry? (or/c string? false/c))]
           [dentry-path+anchor (-> dentry? xref? (values (or/c path? false/c) (or/c string? false/c)))]
           [dentry-stream (-> xref? stream?)]
           ))
@@ -72,11 +72,19 @@
   (define-values (path anchor) (dentry-path+anchor dentry xref))
   (and path (path+anchor->file-url path anchor)))
 
+(define (dentry-mod-path? dentry)
+  (and (dentry-module-kind dentry) #t))
+
 (define (dentry-mod-desc dentry)
-  (or (and-let* [mod (dentry-mod dentry)]
-        (module-spec-description mod))
-      (and (dentry-module-kind dentry)
-           (dentry-comp-word dentry))))
+  (or 
+   (and (dentry-module-kind dentry)
+        (dentry-comp-word dentry))
+   (and-let* [mod (dentry-mod dentry)]
+     (module-spec-description mod))
+   (format "#<~a>" (let ([tag (dentry-tag dentry)])
+                     (if (pair? tag)
+                         (car tag)
+                         (gensym "noexport"))))))
 
 ;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
 (define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)

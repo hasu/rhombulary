@@ -153,7 +153,7 @@ ranking.
   (for ([dentry (in-stream dentries)])
     (define mod-match-str (dentry-mod-match-str dentry))
     (when (or (and mod-match-str (not (exclude-module? mod-match-str)))
-              (and (dentry-module-kind dentry) (not (exclude-module-word? (dentry-comp-word dentry)))))
+              (and (dentry-mod-path? dentry) (not (exclude-module-word? (dentry-comp-word dentry)))))
       (define rank (if mod-match-str (module-rank mod-match-str) -1))
       (set-dentry-rank! dentry rank)
       (define word (dentry-comp-word dentry))
@@ -235,7 +235,7 @@ ranking.
       (dentry-path+anchor dentry xref))
     (if (not path)
         (warn 'tag->mod+path+anchor "could not resolve tag: ~s" (dentry-tag dentry))
-        (and-let* [mod-desc (dentry-mod-desc dentry)]
+        (let ((mod-desc (dentry-mod-desc dentry)))
           (list mod-desc path anchor))))
 
   (let ()
@@ -258,7 +258,7 @@ ranking.
     (fprintf out ")) ;; end rhombulary-~a-url-lookup-table\n" config))
 
   (define (get-mod+bluebox dentry)
-    (define mod-desc (or (dentry-mod-desc dentry) "not exported"))
+    (define mod-desc (dentry-mod-desc dentry))
     (define bluebox-str
       (or (dentry-blueboxes-string dentry files->tag->offset)
           (let ((kind (dentry-kind dentry))
