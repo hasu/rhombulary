@@ -10,13 +10,13 @@
 
 (define+provide (extract-sym+mod tag)
   (match tag
-    [(list (and (or 'def 'form) kind) (list (? list? mod) (? symbol? sym)))
+    [(list (or 'def 'form) (list* (? list? mod) (? symbol? sym) _))
      (values sym mod)]
-    [(list (and 'meth kind) (list (list (? list? mod) (? symbol? iface)) (? symbol? sym)))
+    [(list 'meth (list (list (? list? mod) (? symbol?)) (? symbol? sym)))
      (values sym mod)]
-    [(list (and 'constructor kind) (list (? list? mod) (? symbol? sym)))
+    [(list 'constructor (list (? list? mod) (? symbol? sym)))
      (values sym mod)]
-    [(list (and 'sig-val kind) (list (? list? mod) (? symbol? iface) (? symbol? sym)))
+    [(list 'sig-val (list (? list? mod) (? symbol?) (? symbol? sym)))
      (values sym mod)]
     [(cons (or 'idx 'mod-path 'tech 'xrepl) _) ;; ignored
      (values #f #f)]
