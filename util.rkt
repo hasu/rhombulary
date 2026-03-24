@@ -1,76 +1,35 @@
 #lang racket/base
-(require (for-syntax racket/base)
-         racket/contract/base
-         racket/match)
+
+(provide (all-defined-out))
+
+(require racket/contract/base
+         racket/match
+         (for-syntax racket/base syntax/define))
 
 ;;; 
 ;;; provide conveniences
 ;;; 
 
-(provide define* define-syntax*)
+(define-syntax (define+provide stx)
+  (syntax-case stx ()
+    [(_ . rest)
+     (begin
+       (define-values (id rhs)
+         (normalize-definition stx #'lambda #t #t))
+       #`(begin
+           (define #,id #,rhs)
+           (provide #,id)))]))
 
-(define-syntax define*
-  (syntax-rules ()
-    ((_ (name arg ... . rest) body ...)
-     (begin
-       (define (name arg ... . rest) body ...)
-       (provide name)))
-    ((_ (name arg ...) body ...)
-     (begin
-       (define (name arg ...) body ...)
-       (provide name)))
-    ((_ name body ...)
-     (begin
-       (define name body ...)
-       (provide name)))))
-
-(define-syntax define-syntax*
-  (syntax-rules ()
-    ((_ (name stx) body ...)
-     (begin
-       (define-syntax (name stx) body ...)
-       (provide name)))
-    ((_ name body ...)
-     (begin
-       (define-syntax name body ...)
-       (provide name)))))
-
-(define-syntax* define-syntax-rule*
-  (syntax-rules ()
-    ((_ (name rest ...) body)
-     (begin
-       (define-syntax-rule (name rest ...) body)
-       (provide name)))))
-
-(define-syntax* define-with-contract
-  (syntax-rules ()
-    ((_ contract (name . rest) body ...)
-     (define (name . rest) body ...))
-    ((_ contract name value)
-     (define name value))))
-
-(define-syntax* define-with-contract*
-  (syntax-rules ()
-    ((_ contract (name . rest) body ...)
-     (begin
-       (define (name . rest) body ...)
-       (provide/contract [name contract])))
-    ((_ contract name value)
-     (begin
-       (define name value)
-       (provide/contract [name contract])))))
-
-(define-syntax-rule*
-  (require* spec ...)
+(define-syntax-rule (require+provide mod-path ...)
   (begin
-    (require spec ...)
-    (provide (all-from-out spec ...))))
+    (require mod-path ...)
+    (provide (all-from-out mod-path ...))))
 
 ;;; 
 ;;; binding conveniences
 ;;; 
 
-(define-syntax* and-let*
+(define-syntax and-let*
   (syntax-rules ()
     [(_ e)
      e]
@@ -82,7 +41,7 @@
 ;;; printing conveniences
 ;;; 
 
-(define* (warn who form . vs)
+(define (warn who form . vs)
   (apply fprintf (current-error-port)
          (string-append "WARNING in ~a: " form "\n") who vs))
 
@@ -90,7 +49,7 @@
 ;;; matching conveniences
 ;;; 
 
-(define-syntax-rule* (matches? e pat ...)
+(define-syntax-rule (matches? e pat ...)
   (match e (pat #t) ... (_ #f)))
 
 #|

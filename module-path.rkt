@@ -6,9 +6,9 @@
 (require racket/list racket/match
          "util.rkt")
 
-(define* warn-about-unsupported? (make-parameter #f))
+(define+provide warn-about-unsupported? (make-parameter #f))
 
-(define* (extract-sym+mod tag)
+(define+provide (extract-sym+mod tag)
   (match tag
     [(list (and (or 'def 'form) kind) (list (? list? mod) (? symbol? sym)))
      (values sym mod)]
@@ -39,7 +39,7 @@
 
 ;; Extracts a string against which to match module path patterns.
 ;; Submodules are ignored for purposes of matching.
-(define* (module-spec-match-string x)
+(define+provide (module-spec-match-string x)
   (match x
     [(list 'lib (? string? str))
      str]
@@ -48,7 +48,7 @@
     ((list 'submod main-mod (? symbol?))
      (module-spec-match-string main-mod))))
 
-(define* (module-spec-description x)
+(define+provide (module-spec-description x)
   (match x
     [(list 'lib (? string? str))
      (rkt-basename-no-main str)]
