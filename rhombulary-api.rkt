@@ -230,54 +230,55 @@ ranking.
            out)
 
   ;; Returns #f if resolution fails.
-  (define (tag->mod+path+anchor dentry)
+  (define (get-origin+path+anchor dentry)
     (define-values (path anchor)
       (dentry-path+anchor dentry xref))
     (if (not path)
-        (warn 'tag->mod+path+anchor "could not resolve tag: ~s" (dentry-tag dentry))
-        (let ((mod-desc (dentry-mod-desc dentry)))
-          (list mod-desc path anchor))))
+        (warn 'get-origin+path+anchor "could not resolve tag: ~s" (dentry-tag dentry))
+        (let ((from-doc (dentry-from-doc dentry)))
+          (list from-doc path anchor))))
 
   (let ()
     (fprintf out "\n(defconst rhombulary-~a-url-lookup-table '(\n" config)
     (for ((dentries (in-list ranked-dentries)))
-      (define mod+path+anchor-lst
+      (define origin+path+anchor-lst
         (for/list ([dentry (in-list dentries)]
-                   #:do [(define mod+path+anchor (tag->mod+path+anchor dentry))]
-                   #:when mod+path+anchor)
-          mod+path+anchor))
-      (unless (empty? mod+path+anchor-lst)
+                   #:do [(define origin+path+anchor (get-origin+path+anchor dentry))]
+                   #:when origin+path+anchor)
+          origin+path+anchor))
+      (unless (empty? origin+path+anchor-lst)
         (fprintf out "(~a" (string->elisp (dentry-comp-word (car dentries))))
-        (for ([mod+path+anchor (in-list mod+path+anchor-lst)])
-          (match-define (list mod-str path anchor) mod+path+anchor)
+        (for ([origin+path+anchor (in-list origin+path+anchor-lst)])
+          (match-define (list from-doc path anchor) origin+path+anchor)
           (fprintf out " (~a ~a ~a)"
-                   (string->elisp mod-str)
+                   (string->elisp from-doc)
                    (string->elisp (path->string path))
                    (if anchor (string->elisp anchor) "nil")))
         (fprintf out ")\n")))
     (fprintf out ")) ;; end rhombulary-~a-url-lookup-table\n" config))
 
-  (define (get-mod+bluebox dentry)
-    (define mod-desc (dentry-mod-desc dentry))
+  (define (get-origin+bluebox dentry)
+    (define from-doc (dentry-from-doc dentry))
     (define bluebox-str
       (or (dentry-blueboxes-string dentry files->tag->offset)
           (let ((kind (dentry-kind dentry))
                 (word (dentry-disp-word dentry)))
             (string-append (or kind "") "\n" word))))
-    (list mod-desc bluebox-str))
+    (define from-libs (dentry-from-libs dentry))
+    (list from-doc bluebox-str from-libs))
 
   (let ((h (make-hash)))
     ;; Fetch bluebox strings, for each module.
     (for ((dentries (in-list ranked-dentries)))
       (define word (dentry-comp-word (car dentries)))
-      (hash-set! h word (map get-mod+bluebox dentries)))
+      (hash-set! h word (map get-origin+bluebox dentries)))
 
     ;; Add any specifically requested additional words also. Add them
     ;; with the highest priority.
     (for ((triple (in-list (additional-words))))
       (match-define (list word mod help) triple)
       (define (updater lst)
-        (cons (list mod help) lst))
+        (cons (list mod help #f) lst))
       (hash-update! h word updater null))
 
     ;; Sorted list, by word.
@@ -291,11 +292,12 @@ ranking.
     (for ((entry (in-list sorted)))
       (match-define (cons word lst) entry)
       (fprintf out "(~a" (string->elisp word))
-      (for ((mod+bluebox (in-list lst)))
-        (match-define (list mod-str bluebox-str) mod+bluebox)
-        (fprintf out " (~a ~a)"
-                 (string->elisp mod-str)
-                 (string->elisp (or bluebox-str ""))))
+      (for ((origin+bluebox (in-list lst)))
+        (match-define (list from-doc bluebox-str from-libs) origin+bluebox)
+        (fprintf out " (~a ~a ~a)"
+                 (string->elisp from-doc)
+                 (string->elisp (or bluebox-str ""))
+                 (if from-libs (string->elisp from-libs) "nil")))
       (fprintf out ")\n"))
     (fprintf out ")) ;; end rhombulary-~a-bluebox-lookup-table\n" config))
 
@@ -327,7 +329,7 @@ ranking.
 
 #|
 
-Copyright (C) 2025 Tero Hasu
+Copyright (C) 2025-2026 Tero Hasu
 Distributed under the MIT license.
 See the file "LICENSE-MIT.txt" for the full license text.
 

@@ -133,9 +133,8 @@ and extract it from the full help text. Otherwise return nil."
   (let ((entry (assoc word (rhombulary-value 'bluebox-lookup-table))))
     (when entry
       (let* ((best (cadr entry))
-             (mod (car best))
              (help (cadr best)))
-        (concat "[ " mod " ]\n" help)))))
+        (concat "[ " (or (caddr best) (car best)) " ]\n" help)))))
 
 (defun rhombulary-sub--doc-buffer (word)
   "Open help in a buffer for WORD, if any.

@@ -1,6 +1,7 @@
 #lang racket/base
 
 (require racket/contract
+         racket/format
          racket/match
          racket/pretty
          racket/stream
@@ -22,7 +23,8 @@
           [dentry-mod (-> dentry? (or/c list? false/c))]
           [dentry-mod-path? (-> dentry? boolean?)]
           [dentry-mod-match-str (-> dentry? (or/c string? false/c))] ;; for matching
-          [dentry-mod-desc (-> dentry? string?)]
+          [dentry-from-doc (-> dentry? string?)]
+          [dentry-from-libs (-> dentry? (or/c string? false/c))]
           [dentry-kind (-> dentry? (or/c string? false/c))]
           [dentry-language-families (-> dentry? (listof string?))]
           [dentry-rank (-> dentry? (or/c exact-integer? false/c))]
@@ -39,6 +41,7 @@
                 tag ;; sexp
                 mod ;; (or/c sexp false/c)
                 mod-match-str ;; (or/c string? false/c)
+                from-libs ;; (or/c string? false/c)
                 kind ;; (or/c string? false/c)
                 module-kind ;; (or/c symbol? false/c)
                 language-families ;; (listof string?)
@@ -75,7 +78,7 @@
 (define (dentry-mod-path? dentry)
   (and (dentry-module-kind dentry) #t))
 
-(define (dentry-mod-desc dentry)
+(define (dentry-from-doc dentry)
   (or 
    (and (dentry-module-kind dentry)
         (dentry-comp-word dentry))
@@ -116,7 +119,13 @@
           (define kind (or (hash-ref extras 'kind #f)
                            (and module-kind (format "~a module" module-kind))))
           (define fams (extras-language-families extras))
-          (return (dentry word comp-word tag mod mod-match-str kind module-kind fams #f))))))
+          (define from-libs
+            (let ([strs (or (and-let* [libs (hash-ref extras 'display-from-libs #f)]
+                              (map content->string libs))
+                            (and (exported-index-desc? desc)
+                                 (map ~s (exported-index-desc-from-libs desc))))])
+              (and (pair? strs) (string-join strs ", "))))
+          (return (dentry word comp-word tag mod mod-match-str from-libs kind module-kind fams #f))))))
 
   (stream-returning do-entry (in-list (xref-index xref))))
 
@@ -126,3 +135,11 @@
   (define s (dentry-stream xref))
   (for ((entry (stream-take s 7)))
     (writeln entry)))
+
+#|
+
+Copyright (C) 2026 Tero Hasu
+Distributed under the MIT license.
+See the file "LICENSE-MIT.txt" for the full license text.
+
+|#
