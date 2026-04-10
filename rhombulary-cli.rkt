@@ -53,7 +53,7 @@ EOF
     (map
      (lambda (set-option value)
        (set-option value))
-     (list configuration-name ranked-modules included-modules
+     (list configuration-name ranked-language-families ranked-modules included-modules
            excluded-modules ranked-as-included-modules additional-words)
      (dynamic-require config-rkt 'the-default-config))]
    [("-f" "--file")

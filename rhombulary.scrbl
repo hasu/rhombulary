@@ -31,6 +31,10 @@ The dictionary generation API consists of a number of parameters for configuring
 A parameter that names the current generator configuration. Used in the naming of generated constants so that different name tables get different definitions.
 }
 
+@defparam+emacs[ranked-language-families lst (listof string?) #:value '("*")]{
+A parameter of specifying language families in decreasing order of priority when ranking directionary entries. As a special case the string @racket["*"] matches any language family name. Dictionary entries are generated only for words of the specified language families.
+}
+
 @defparam+emacs[ranked-modules lst (listof string?) #:value null]{
 A parameter of module path prefix patterns to rank documentation for an identifier so that the most frequently referenced definition would come first.
 }

@@ -39,6 +39,18 @@
   "Rhombulary."
   :group 'programming)
 
+(defcustom rhombulary-ranked-language-families '("*")
+  "Language families listed by decreasing rank.
+Affects inclusion of entries and their ordering. Entries for unlisted
+language families are excluded. Each list element should be a language
+family name, and the families should be listed in decreasing order of
+precedence. As a special case the string \"*\" matches any language
+family."
+  :type '(repeat string)
+  :safe (lambda (lst) (cl-every #'stringp lst))
+  :local t
+  :group 'rhombulary)
+
 (defcustom rhombulary-ranked-modules nil
   "Module paths listed by decreasing rank.
 Affects ordering of entries in generated tables when there are
@@ -108,10 +120,10 @@ path), and its (hover) help text."
   "Generator configuration name.
 Used in naming the Emacs Lisp file and the definitions it contains. The
 identifier should be different for different generator configurations,
-also consisting of `rhombulary-included-modules',
-`rhombulary-excluded-modules', `rhombulary-ranked-modules',
-`rhombulary-ranked-as-included-modules', and
-`rhombulary-additional-words'."
+also consisting of `rhombulary-ranked-language-families',
+`rhombulary-included-modules', `rhombulary-excluded-modules',
+`rhombulary-ranked-modules', `rhombulary-ranked-as-included-modules',
+and `rhombulary-additional-words'."
   :type 'string
   :safe #'rhombulary-configuration-name-p
   :local t
@@ -320,6 +332,7 @@ partially) generated file intact."
             ;; These values need collecting before we switch to a
             ;; temporary buffer in case some of them are buffer local.
             `((configuration-name . ,(rhombulary-configuration-name))
+              (ranked-language-families . ,rhombulary-ranked-language-families)
               (ranked-modules . ,rhombulary-ranked-modules)
               (included-modules . ,rhombulary-included-modules)
               (excluded-modules . ,rhombulary-excluded-modules)

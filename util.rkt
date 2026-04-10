@@ -38,6 +38,13 @@
        (and x (and-let* more ...)))]))
 
 ;;; 
+;;; list conveniences
+;;; 
+
+(define-syntax-rule (push! lst elt)
+  (set! lst (cons elt lst)))
+
+;;; 
 ;;; printing conveniences
 ;;; 
 

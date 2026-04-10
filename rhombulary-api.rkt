@@ -16,6 +16,7 @@ ranking.
 |#
 
 (provide configuration-name
+         ranked-language-families
          ranked-modules included-modules excluded-modules
          ranked-as-included-modules
          additional-words feature-name provide-feature?
@@ -31,6 +32,7 @@ ranking.
          "racket-blueboxes.rkt" "util.rkt" "xref.rkt")
 
 (define configuration-name (make-parameter "generic"))
+(define ranked-language-families (make-parameter '("*")))
 (define ranked-modules (make-parameter null))
 (define included-modules (make-parameter null))
 (define ranked-as-included-modules (make-parameter #f))
@@ -80,13 +82,13 @@ ranking.
      "|")
     ")")))
 
-(define (make-module-rank)
+(define (make-rank-module next-rank)
   (define modules-re+rank
     (let ()
       (define len-prefixed
-        (for/list ((str (in-list (reverse (ranked-modules))))
-                   (i (in-naturals 1)))
-          (list (string-length str) str i)))
+        (for/list ((str (in-list (reverse (ranked-modules)))))
+          (define rank (next-rank))
+          (list (string-length str) str rank)))
 
       (define elt-order
         (order-compose
@@ -137,9 +139,30 @@ ranking.
 
   exclude-module?)
 
+(define (make-rank-families next-rank)
+  (define family-ranks null) ;; highest first
+  (define other-family-rank #f)
+  (for ((str (in-list (reverse (ranked-language-families)))))
+    (define rank (next-rank))
+    (if (string=? str "*")
+        (set! other-family-rank rank)
+        (push! family-ranks (cons str rank))))
+
+  (define (rank-family family)
+    (or (and-let* [entry (assoc family family-ranks)] (cdr entry))
+        other-family-rank
+        0))
+
+  (lambda (families)
+    (for/fold ((m 0)) ((family (in-list families)))
+      (max m (rank-family family)))))
+
 (define (compute-ranked-dentries dentries)
-  (define exclude-module? (make-exclude-module?))
-  (define module-rank (make-module-rank))
+  (define-values (more-ranks? next-rank) (sequence-generate (in-naturals 1)))
+  (define non-module-rank (next-rank))
+  (define exclude-module? (make-exclude-module?)) ;; (-> string? boolean?)
+  (define rank-module (make-rank-module next-rank)) ;; (-> string? exact-nonnegative-integer?)
+  (define rank-families (make-rank-families next-rank)) ;; (-> (listof string?) exact-nonnegative-integer?)
 
   (define grouped-dentries (make-hash)) ;; (hash/c string? (listof (cons/c exact-integer? dentry?)))
 
@@ -149,15 +172,19 @@ ranking.
     (hash-update! grouped-dentries word update null))
 
   (for ([dentry (in-stream dentries)])
-    (define mod-match-str (dentry-mod-match-str dentry))
-    (when (if mod-match-str
-              (not (exclude-module? mod-match-str))
-              (and (dentry-mod-path? dentry)
-                   (not (exclude-module? (dentry-comp-word dentry)))))
-      (define rank (if mod-match-str (module-rank mod-match-str) -1))
-      (set-dentry-rank! dentry rank)
-      (define word (dentry-comp-word dentry))
-      (add-dentry! word dentry)))
+    (define fams (dentry-language-families dentry))
+    (define fam-rank (rank-families fams))
+    (unless (= fam-rank 0)
+      (define mod-match-str (dentry-mod-match-str dentry))
+      (when (if mod-match-str
+                (not (exclude-module? mod-match-str))
+                (and (dentry-mod-path? dentry)
+                     (not (exclude-module? (dentry-comp-word dentry)))))
+        (define mod-rank (if mod-match-str (rank-module mod-match-str) non-module-rank))
+        (define rank (+ fam-rank mod-rank))
+        (set-dentry-rank! dentry rank)
+        (define word (dentry-comp-word dentry))
+        (add-dentry! word dentry))))
 
   (define dentry<?
     (let ()

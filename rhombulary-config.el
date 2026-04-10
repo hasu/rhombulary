@@ -23,11 +23,12 @@
 
 (require 'rhombulary)
 
-(defmacro rhombulary-define-config (lang rm im em raim aw)
+(defmacro rhombulary-define-config (lang rlf rm im em raim aw)
   "Define a generator configuration for a language.
-LANG is a language name (e.g., \"Rhombus\"). RM, IM, EM, RAIM, and AW are
-expressions giving the LANG specific initial values of the configuration
-parameters `rhombulary-ranked-modules', `rhombulary-included-modules',
+LANG is a language name (e.g., \"Rhombus\"). RLF, RM, IM, EM, RAIM, and
+AW are expressions giving the LANG specific initial values of the
+configuration parameters `rhombulary-ranked-language-families',
+`rhombulary-ranked-modules', `rhombulary-included-modules',
 `rhombulary-excluded-modules', `rhombulary-ranked-as-included-modules',
 and `rhombulary-additional-words'."
   (let* ((name (downcase lang))
@@ -36,6 +37,7 @@ and `rhombulary-additional-words'."
                    (setq name (replace-match "-" t t name)))
                  name))
          (group (intern (concat "rhombulary-" name)))
+         (rlf-sym (intern (concat "rhombulary-ranked-language-families/" name)))
          (rm-sym (intern (concat "rhombulary-ranked-modules/" name)))
          (im-sym (intern (concat "rhombulary-included-modules/" name)))
          (em-sym (intern (concat "rhombulary-excluded-modules/" name)))
@@ -45,6 +47,13 @@ and `rhombulary-additional-words'."
        (defgroup ,group nil
          ,(concat "Rhombulary configuration for " lang ".")
          :group 'rhombulary)
+
+       (defcustom ,rlf-sym
+         ,rlf
+         ,(concat "Language families and their ordering for " lang ".\n"
+                  "See `rhombulary-ranked-language-families'.")
+         :type '(repeat string)
+         :group ',group)
 
        (defcustom ,rm-sym
          ,rm
@@ -88,6 +97,7 @@ and `rhombulary-additional-words'."
          ,(concat "Configure Rhombulary generator for " lang ".")
          (setq
           rhombulary-configuration-name ,name
+          rhombulary-ranked-language-families ,rlf-sym
           rhombulary-ranked-modules ,rm-sym
           rhombulary-included-modules ,im-sym
           rhombulary-excluded-modules ,em-sym
@@ -297,6 +307,7 @@ See `rhombulary-additional-words'.")
 
 (rhombulary-define-config
  "Racket"
+ '("Racket" "*") ;; rhombulary-ranked-language-families
  rhombulary-ranked-modules/racket/default ;; rhombulary-ranked-modules
  nil ;; rhombulary-included-modules
  rhombulary-excluded-modules/racket/default ;; rhombulary-excluded-modules
@@ -306,6 +317,7 @@ See `rhombulary-additional-words'.")
 
 (rhombulary-define-config
  "Zuo"
+ '("Zuo" "Racket") ;; rhombulary-ranked-language-families
  '("zuo-doc/fake-kernel" "zuo-doc/fake-zuo" "zuo-doc/fake-zuo-hygienic" "zuo-doc" "zuo" "**/zuo") ;; rhombulary-ranked-modules
  '("zuo-doc" "zuo" "**/zuo") ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules

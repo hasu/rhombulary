@@ -104,6 +104,7 @@ testing the CLI tool directly.
 
 (define the-default-config
   `("racket" ;; configuration-name
+    ("Racket" "*" "HtDP") ;; ranked-language-families
     ,default-ranked-modules ;; ranked-modules
     () ;; included-modules
     ,default-excluded-modules ;; excluded-modules
