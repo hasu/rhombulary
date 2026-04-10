@@ -325,6 +325,16 @@ See `rhombulary-additional-words'.")
  rhombulary-additional-words/zuo/default ;; rhombulary-additional-words
  )
 
+(rhombulary-define-config
+ "Rhombus"
+ '("Rhombus" "Racket" "*") ;; rhombulary-ranked-language-families
+ '("rhombus" "shrubbery" "enforest" "pict" "draw" "scribble" "slideshow" "gui") ;; rhombulary-ranked-modules
+ nil ;; rhombulary-included-modules
+ nil ;; rhombulary-excluded-modules
+ nil ;; rhombulary-ranked-as-included-modules
+ rhombulary-additional-words/zuo/default ;; rhombulary-additional-words
+ )
+
 ;;;###autoload
 (defun rhombulary-configure/racket ()
   "Configure Rhombulary for Racket."
@@ -340,6 +350,7 @@ See `rhombulary-additional-words'.")
 ;;;###autoload
 (defun rhombulary-configure/rhombus ()
   "Configure Rhombulary for Rhombus."
+  (rhombulary-config-apply/rhombus)
   (rhombulary-set-language-family "Rhombus" "rhombus"))
 
 (provide 'rhombulary-config)
