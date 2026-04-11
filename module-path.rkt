@@ -25,18 +25,6 @@
        (warn 'extract-sym+mod "unrecognized tag: ~s" tag))
      (values #f #f)]))
 
-(define (strip-extension s)
-  (let ((r (regexp-match #rx"^(.*)[.][^./]+$" s)))
-    (and r (second r))))
-
-(define (strip-any-main s)
-  (define r (regexp-match #rx"^(.*)/main$" s))
-  (if r (second r) s))
-
-(define (rkt-basename-no-main str)
-  (or (and-let* [bn (strip-extension str)] (strip-any-main bn))
-      str))
-
 ;; Extracts a string against which to match module path patterns.
 ;; Submodules are ignored for purposes of matching.
 (define+provide (module-spec-match-string x)
@@ -48,20 +36,8 @@
     ((list 'submod main-mod (? symbol?))
      (module-spec-match-string main-mod))))
 
-(define+provide (module-spec-description x)
-  (match x
-    [(list 'lib (? string? str))
-     (rkt-basename-no-main str)]
-    [(list 'quote (? symbol? sym))
-     (string-append "'" (symbol->string sym))]
-    ((list 'submod main-mod (? symbol? sym))
-     (format "~a'~a"
-             (module-spec-description main-mod)
-             sym))))
-
 (module* main #f
-  (define fs (list module-spec-match-string
-                   module-spec-description))
+  (define fs (list module-spec-match-string))
 
   (define (g mod)
     (writeln (cons mod (map (lambda (f) (f mod)) fs))))

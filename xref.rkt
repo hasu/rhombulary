@@ -13,6 +13,7 @@
          "module-path.rkt"
          "racket-blueboxes.rkt"
          "stream.rkt"
+         "tag.rkt"
          "util.rkt")
 
 (provide (contract-out
@@ -41,6 +42,7 @@
                 tag ;; sexp
                 mod ;; (or/c sexp false/c)
                 mod-match-str ;; (or/c string? false/c)
+                from-doc ;; string?
                 from-libs ;; (or/c string? false/c)
                 kind ;; (or/c string? false/c)
                 module-kind ;; (or/c symbol? false/c)
@@ -78,17 +80,6 @@
 (define (dentry-mod-path? dentry)
   (and (dentry-module-kind dentry) #t))
 
-(define (dentry-from-doc dentry)
-  (or 
-   (and (dentry-module-kind dentry)
-        (dentry-comp-word dentry))
-   (and-let* [mod (dentry-mod dentry)]
-     (module-spec-description mod))
-   (format "#<~a>" (let ([tag (dentry-tag dentry)])
-                     (if (pair? tag)
-                         (car tag)
-                         (gensym "noexport"))))))
-
 ;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
 (define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)
   (cond
@@ -119,13 +110,14 @@
           (define kind (or (hash-ref extras 'kind #f)
                            (and module-kind (format "~a module" module-kind))))
           (define fams (extras-language-families extras))
+          (define from-doc (tag-description tag))
           (define from-libs
             (let ([strs (or (and-let* [libs (hash-ref extras 'display-from-libs #f)]
                               (map content->string libs))
                             (and (exported-index-desc? desc)
                                  (map ~s (exported-index-desc-from-libs desc))))])
               (and (pair? strs) (string-join strs ", "))))
-          (return (dentry word comp-word tag mod mod-match-str from-libs kind module-kind fams #f))))))
+          (return (dentry word comp-word tag mod mod-match-str from-doc from-libs kind module-kind fams #f))))))
 
   (stream-returning do-entry (in-list (xref-index xref))))
 
