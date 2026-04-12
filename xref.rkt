@@ -102,11 +102,11 @@
         (define-values (sym mod) (extract-sym+mod tag))
         (define mod-match-str (and mod (module-spec-match-string mod)))
         (define module-kind (hash-ref extras 'module-kind #f))
-        (define comp-word
-          (or (and module-kind word)
-              (and sym (symbol->string sym))
-              word))
-        (unless (regexp-match? #px"\\s" comp-word)
+        (unless (regexp-match? #px"\\s" word)
+          (define comp-word
+            (if (and sym (regexp-match-exact? #px"\\(.+\\)" word))
+                (symbol->string sym)
+                word))
           (define kind (or (hash-ref extras 'kind #f)
                            (and module-kind (format "~a module" module-kind))))
           (define fams (extras-language-families extras))

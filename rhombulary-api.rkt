@@ -229,6 +229,7 @@ ranking.
                              [(_ var) (cons 'var (var))])])
     (fprintf out ";; configuration: ~s\n\n"
              (list (assignment configuration-name)
+                   (assignment ranked-language-families)
                    (assignment ranked-modules)
                    (assignment included-modules)
                    (assignment excluded-modules)

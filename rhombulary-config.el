@@ -307,7 +307,7 @@ See `rhombulary-additional-words'.")
 
 (rhombulary-define-config
  "Racket"
- '("Racket" "*") ;; rhombulary-ranked-language-families
+ '("Racket" "*" "HtDP" "Rhombus" "Zuo") ;; rhombulary-ranked-language-families
  rhombulary-ranked-modules/racket/default ;; rhombulary-ranked-modules
  nil ;; rhombulary-included-modules
  rhombulary-excluded-modules/racket/default ;; rhombulary-excluded-modules
@@ -317,7 +317,7 @@ See `rhombulary-additional-words'.")
 
 (rhombulary-define-config
  "Zuo"
- '("Zuo" "Racket") ;; rhombulary-ranked-language-families
+ '("Zuo") ;; rhombulary-ranked-language-families
  '("zuo-doc/fake-kernel" "zuo-doc/fake-zuo" "zuo-doc/fake-zuo-hygienic" "zuo-doc" "zuo" "**/zuo") ;; rhombulary-ranked-modules
  '("zuo-doc" "zuo" "**/zuo") ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules
