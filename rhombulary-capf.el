@@ -79,19 +79,23 @@ label is not listed in `rhombulary-company-kind-mapping'."
 Return the kind as a symbol, or nil if it cannot be determined."
   (let ((entry (assoc word (rhombulary-value 'bluebox-lookup-table))))
     (when entry
-      (let* ((best (cadr entry))
-             (help (cadr best))
-             (term (let ((i (string-search "\n" help))) ;; from Emacs 28.1
-                     (string-trim-right (if i (substring-no-properties help 0 i) help))))
-             (pair (assoc term rhombulary-company-kind-mapping)))
-        (if pair
-          (cdr pair)
-          rhombulary-company-default-kind)))))
+      (let* ((from-doc (get-text-property 0 'from-doc word))
+             (best (if from-doc
+                       (assoc from-doc (cdr entry))
+                     (cadr entry))))
+        (when best
+          (let* ((help (cadr best))
+                 (term (let ((i (string-search "\n" help))) ;; from Emacs 28.1
+                         (string-trim-right (if i (substring help 0 i) help))))
+                 (pair (assoc term rhombulary-company-kind-mapping)))
+            (if pair
+                (cdr pair)
+              rhombulary-company-default-kind)))))))
 
 (defun rhombulary-sub--line (str)
   "Extract the first line of STR."
   (let ((i (string-search "\n" str)))
-    (if i (substring-no-properties str 0 i) str)))
+    (if i (substring str 0 i) str)))
 
 (defun rhombulary-sub--balanced (str)
   "Parse a parenthesized () expression from STR.
@@ -116,25 +120,33 @@ Return a brief signature description if can reasonably confidently find
 and extract it from the full help text. Otherwise return nil."
   (let ((entry (assoc word (rhombulary-value 'bluebox-lookup-table))))
     (when entry
-      (let* ((best (cadr entry))
-             (help (cadr best))
-             (i (string-search "\n" help)))
-        (when i
-          (let ((str (string-trim (substring-no-properties help i))))
-            (unless (string-empty-p str)
-              (let ((sig (if (= (aref str 0) 40)
-                             (rhombulary-sub--balanced str)
-                           (rhombulary-sub--line str))))
-                (when sig
-                  (string-clean-whitespace sig))))))))))
+      (let* ((from-doc (get-text-property 0 'from-doc word))
+             (best (if from-doc
+                       (assoc from-doc (cdr entry))
+                     (cadr entry))))
+        (when best
+          (let* ((help (cadr best))
+                 (i (string-search "\n" help)))
+            (when i
+              (let ((str (string-trim (substring help i))))
+                (unless (string-empty-p str)
+                  (let ((sig (if (= (aref str 0) 40)
+                                 (rhombulary-sub--balanced str)
+                               (rhombulary-sub--line str))))
+                    (when sig
+                      (string-clean-whitespace sig))))))))))))
 
 (defun rhombulary-sub--help (word)
   "Get a help string for WORD, if any."
   (let ((entry (assoc word (rhombulary-value 'bluebox-lookup-table))))
     (when entry
-      (let* ((best (cadr entry))
-             (help (cadr best)))
-        (concat "[ " (or (caddr best) (car best)) " ]\n" help)))))
+      (let* ((from-doc (get-text-property 0 'from-doc word))
+             (best (if from-doc
+                       (assoc from-doc (cdr entry))
+                     (cadr entry))))
+        (when best
+          (let ((help (cadr best)))
+            (concat "[ " (or (caddr best) (car best)) " ]\n" help)))))))
 
 (defun rhombulary-sub--doc-buffer (word)
   "Open help in a buffer for WORD, if any.

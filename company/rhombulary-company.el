@@ -12,8 +12,14 @@
 ;; A `company-rhombulary-at-exp' variant of the backend is also included
 ;; to support the Scribble "@" syntax.
 ;;
-;; Both backends implement the `quickhelp-string' command in order to
-;; provide hover help via `company-quickhelp-local-mode', if enabled.
+;; A `company-rhombulary-all' variant of the `company-rhombulary'
+;; backend is also included to support completion of definitions of
+;; the same name, which can be useful for looking up the different
+;; help strings, even though the actual completion is the same.
+;;
+;; All three backends implement the `quickhelp-string' command in
+;; order to provide hover help via `company-quickhelp-local-mode', if
+;; enabled.
 ;;
 ;; The `doc-buffer' command is also supported, to allow the same help
 ;; text to be displayed in a separate buffer instead.
@@ -29,6 +35,10 @@
 ;; #:kind). Consequently if `rhombulary-company-kind-mapping' and
 ;; `rhombulary-company-default-kind' are both set to nil then the
 ;; feature is effectively disabled.
+;;
+;; The `company-rhombulary-all' backend additionally supports the
+;; `annotation' command for disambiguation of completions of the same
+;; name.
 
 ;;; Code:
 
@@ -53,17 +63,39 @@ remaining arguments are IGNORED."
     ('prefix (company-grab-symbol))
     ('candidates
      (all-completions arg (rhombulary-value 'bluebox-lookup-table)))
-    ('sorted t)
-    ('kind
-     (rhombulary-sub--kind arg))
-    ('meta
-     (rhombulary-sub--meta arg))
+    ('kind (rhombulary-sub--kind arg))
+    ('meta (rhombulary-sub--meta arg))
     ('doc-buffer
      (let ((str (rhombulary-sub--help arg)))
        (when str
          (company-doc-buffer str))))
-    ('quickhelp-string
-     (rhombulary-sub--help arg))))
+    ('quickhelp-string (rhombulary-sub--help arg))
+    ('sorted t)))
+
+;;;###autoload
+(defun company-rhombulary-all (command &optional arg &rest ignored)
+  "Rhombulary backend for Company, but with annotations.
+Offers a set of all choices, including annotated duplicate words with
+distinct documentation sources. COMMAND and ARG are as documented for
+Company backends, and any remaining arguments are IGNORED."
+  (interactive (list 'interactive))
+  (pcase command
+    ('interactive (company-begin-backend 'company-rhombulary-all))
+    ('candidates
+     (mapcan
+      (lambda (entry)
+        (when (string-prefix-p arg (car entry))
+          (let ((word (car entry))
+                (choices (cdr entry)))
+            (mapcar
+             (lambda (choice)
+               (propertize word 'from-doc (car choice)))
+             choices))))
+      (rhombulary-value 'bluebox-lookup-table)))
+    ('annotation (get-text-property 0 'from-doc arg))
+    ;; All the other commands are the same. The 'candidates command will
+    ;; just have produced the candidates string list differently.
+    (_ (apply #'company-rhombulary command arg ignored))))
 
 (defun rhombulary-company-grab-at-exp-symbol ()
   "Like `company-grab-symbol', but for @-prefixed symbols.
@@ -96,6 +128,13 @@ remaining arguments are IGNORED."
   "Complete only with `company-rhombulary'."
   (interactive)
   (let ((company-backends '(company-rhombulary)))
+    (company-complete)))
+
+;;;###autoload
+(defun rhombulary-company-complete-all ()
+  "Complete only with `company-rhombulary-all'."
+  (interactive)
+  (let ((company-backends '(company-rhombulary-all)))
     (company-complete)))
 
 ;;;###autoload
