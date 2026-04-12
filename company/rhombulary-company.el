@@ -84,13 +84,16 @@ Company backends, and any remaining arguments are IGNORED."
     ('candidates
      (mapcan
       (lambda (entry)
-        (when (string-prefix-p arg (car entry))
-          (let ((word (car entry))
-                (choices (cdr entry)))
-            (mapcar
-             (lambda (choice)
-               (propertize word 'from-doc (car choice)))
-             choices))))
+        (let ((word (car entry)))
+          (when (string-prefix-p arg word)
+            (let ((choices (cdr entry)))
+              (when choices
+                (if (cdr choices)
+                    (mapcar
+                     (lambda (choice)
+                       (propertize word 'from-doc (car choice)))
+                     choices)
+                  (list word)))))))
       (rhombulary-value 'bluebox-lookup-table)))
     ('annotation (get-text-property 0 'from-doc arg))
     ;; All the other commands are the same. The 'candidates command will
