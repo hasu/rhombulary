@@ -319,15 +319,15 @@ See `rhombulary-additional-words'.")
  "Zuo"
  '("Zuo") ;; rhombulary-ranked-language-families
  '("zuo-doc/fake-kernel" "zuo-doc/fake-zuo" "zuo-doc/fake-zuo-hygienic" "zuo-doc" "zuo" "**/zuo") ;; rhombulary-ranked-modules
- '("zuo-doc" "zuo" "**/zuo") ;; rhombulary-included-modules
+ nil ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules
- t ;; rhombulary-ranked-as-included-modules
+ nil ;; rhombulary-ranked-as-included-modules
  rhombulary-additional-words/zuo/default ;; rhombulary-additional-words
  )
 
 (rhombulary-define-config
  "Rhombus"
- '("Rhombus" "Racket" "*") ;; rhombulary-ranked-language-families
+ '("Rhombus" "Racket" "*" "HtDP" "Zuo") ;; rhombulary-ranked-language-families
  '("rhombus" "shrubbery" "enforest" "pict" "draw" "scribble" "slideshow" "gui") ;; rhombulary-ranked-modules
  nil ;; rhombulary-included-modules
  nil ;; rhombulary-excluded-modules

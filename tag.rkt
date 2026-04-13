@@ -13,10 +13,18 @@
     [(list 'submod parent (? symbol? sym))
      `(,@(mod-content parent) ,(symbol->string sym))]))
 
+(define (qual-content qual)
+  (match qual
+    [(list (? symbol?) #f)
+     null]
+    [(list (? symbol?) (? symbol? space))
+     (list (symbol->string space))]
+    [_ (list (~a qual))]))
+
 (define (tag-content tag)
   (match tag
     [(list (and 'def kind) (list (? list? mod) (? symbol?) qual))
-     `(,@(mod-content mod) ,(~a qual) ,(symbol->string kind))]
+     `(,@(mod-content mod) ,@(qual-content qual) ,(symbol->string kind))]
     [(list (and (or 'def 'form) kind) (cons (? list? mod) _))
      `(,@(mod-content mod) ,(symbol->string kind))]
     [(list (and 'meth kind) (list (list (? list? mod) (? symbol? cls)) (? symbol?)))
