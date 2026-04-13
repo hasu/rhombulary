@@ -12,12 +12,15 @@
 ;; A `company-rhombulary-at-exp' variant of the backend is also included
 ;; to support the Scribble "@" syntax.
 ;;
+;; A `company-rhombulary-dotted' variant of the backend is also
+;; included to support qualified ("." separated) Rhombus names.
+;;
 ;; A `company-rhombulary-all' variant of the `company-rhombulary'
 ;; backend is also included to support completion of definitions of
 ;; the same name, which can be useful for looking up the different
 ;; help strings, even though the actual completion is the same.
 ;;
-;; All three backends implement the `quickhelp-string' command in
+;; All four backends implement the `quickhelp-string' command in
 ;; order to provide hover help via `company-quickhelp-local-mode', if
 ;; enabled.
 ;;
@@ -71,6 +74,35 @@ remaining arguments are IGNORED."
          (company-doc-buffer str))))
     ('quickhelp-string (rhombulary-sub--help arg))
     ('sorted t)))
+
+(defun rhombulary-company-grab-dotted-symbol ()
+  "Like `company-grab-symbol', but allowing \".\" characters.
+If point is at the end of a sequence of dot-separated symbols, return it
+as a string. Return nil in any other case. Note that the definition of
+what is considered a symbol depends on the syntax class definitions in
+effect."
+  (when (looking-at "\\_>")
+    (let ((end (point))
+          (continue t))
+      (save-excursion
+        (while continue
+	  (if (zerop (skip-syntax-backward "w_"))
+              (setq continue nil)
+	    (if (eq (char-before) ?.)
+                (backward-char)
+              (setq continue nil))))
+	(buffer-substring (point) end)))))
+
+;;;###autoload
+(defun company-rhombulary-dotted (command &optional arg &rest ignored)
+  "Rhombulary backend for Company, but for dot-separated symbols.
+COMMAND and ARG are as documented for Company backends, and any
+remaining arguments are IGNORED."
+  (interactive (list 'interactive))
+  (pcase command
+    ('interactive (company-begin-backend 'company-rhombulary-dotted))
+    ('prefix (rhombulary-company-grab-dotted-symbol))
+    (_ (apply #'company-rhombulary command arg ignored))))
 
 ;;;###autoload
 (defun company-rhombulary-all (command &optional arg &rest ignored)
@@ -162,7 +194,7 @@ remaining arguments are IGNORED."
 
 ;;; rhombulary-company.el ends here
 
-;; Copyright (C) 2025 Tero Hasu
+;; Copyright (C) 2025-2026 Tero Hasu
 ;;
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
