@@ -177,7 +177,7 @@ Do not complete if there is no symbol at point."
 
 (defun rhombulary-sub--at-exp-bounds ()
   "Get symbol bounds without its \"@\" prefix."
-  (when (looking-at "\\_>")
+  (when (looking-at "\\_>" t)
     (let ((end (point)))
       (save-excursion
 	(skip-syntax-backward "w_")
