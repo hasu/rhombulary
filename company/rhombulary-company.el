@@ -13,12 +13,23 @@
 ;; to support the Scribble "@" syntax.
 ;;
 ;; A `company-rhombulary-dotted' variant of the backend is also
-;; included to support qualified ("." separated) Rhombus names.
+;; included to support qualified ("." separated) names, as are common
+;; in Rhombus.
 ;;
 ;; A `company-rhombulary-all' variant of the `company-rhombulary'
 ;; backend is also included to support completion of definitions of
 ;; the same name, which can be useful for looking up the different
 ;; help strings, even though the actual completion is the same.
+;;
+;; All the backends do prefix completion only, regardless of the
+;; effective `completion-styles-alist'. Any suffix is deleted after a
+;; successful completion with a `post-completion' action. This
+;; behavior is intended to make it convenient to switch between
+;; different names of the same prefix, for example for replacing
+;; "call-with-|current-continuation" with
+;; "call-with-|escape-continuation", or for replacing any name
+;; appearing after a "List.|" prefix. The backends do have differences
+;; with respect to what they include in the prefix and the suffix.
 ;;
 ;; All four backends implement the `quickhelp-string' command in
 ;; order to provide hover help via `company-quickhelp-local-mode', if
@@ -49,12 +60,14 @@
 (require 'rhombulary) ;; for `rhombulary-value'
 (require 'rhombulary-capf)
 
+(defvar-local rhombulary-sub--suffix nil)
+
 (defun rhombulary-company-grab-symbol ()
-  "Like `company-grab-symbol', but grab a full symbol.
-Grab even if the point is in the middle of a symbol, and return (PREFIX
-SUFFIX), either of which may be the empty string. Note that the
-definition of what is considered a symbol depends on the syntax class
-definitions in effect."
+  "Like `company-grab-symbol', but store any symbol suffix.
+Grab even if the point is in the middle of a symbol, and return PREFIX,
+and store `rhombulary-sub--suffix', either of which may be the empty
+string. Note that the definition of what is considered a symbol depends
+on the syntax class definitions in effect."
   (let ((middle (point))
         (end (save-excursion
                (skip-syntax-forward "w_")
@@ -62,14 +75,16 @@ definitions in effect."
         (begin (save-excursion
                  (skip-syntax-backward "w_")
                  (point))))
-    (list (buffer-substring begin middle)
-          (buffer-substring middle end))))
+    (prog1 (buffer-substring begin middle)
+      (setq rhombulary-sub--suffix (buffer-substring middle end)))))
 
-(defun rhombulary-delete-symbol-suffix ()
-  "Delete any symbol suffix past point."
-  (let ((beg (point))
-        (end (progn (skip-syntax-forward "w_") (point))))
-    (delete-region beg end)))
+(defun rhombulary-delete-suffix ()
+  "Delete any stored suffix at point."
+  (when (and rhombulary-sub--suffix
+             (looking-at-p (regexp-quote rhombulary-sub--suffix)))
+    (let* ((beg (point))
+           (end (+ beg (length rhombulary-sub--suffix))))
+      (delete-region beg end))))
 
 ;;;###autoload
 (defun company-rhombulary (command &optional arg &rest ignored)
@@ -81,12 +96,11 @@ remaining arguments are IGNORED."
   (pcase command
     ('interactive (company-begin-backend 'company-rhombulary))
     ('init
-     ;; This calls `rhombulary-load' if necessary, and raises an error if
-     ;; that fails, which will lead to this Company backend being
-     ;; disabled.
+     ;; This calls `rhombulary-load' if necessary, and raises an error
+     ;; if that fails, which will lead to the backend being disabled.
      (rhombulary-value 'bluebox-lookup-table t))
     ('prefix (rhombulary-company-grab-symbol))
-    ('post-completion (rhombulary-delete-symbol-suffix))
+    ('post-completion (rhombulary-delete-suffix))
     ('candidates
      (all-completions arg (rhombulary-value 'bluebox-lookup-table)))
     ('kind (rhombulary-sub--kind arg))
@@ -100,7 +114,9 @@ remaining arguments are IGNORED."
 
 (defun rhombulary-bounds-of-dotted-symbol-backward ()
   "Return (START . END) of a dot-separated symbol sequence.
-Look for it immediately before point."
+Look for it immediately before point. Optionally allow the last
+character within bounds to be a dot, provided that it is preceded by
+keyword characters."
   (let ((end (point))
         (continue t)
         begin)
@@ -119,7 +135,9 @@ Look for it immediately before point."
 
 (defun rhombulary-bounds-of-dotted-symbol-forward ()
   "Return (START . END) of a dot-separated symbol sequence.
-Look for it immediately after point."
+Look for it immediately after point. Optionally allow the first
+character within bounds to be a dot, provided that it is followed by
+keyword characters."
   (let* ((begin (point))
          (continue t)
          end)
@@ -137,25 +155,60 @@ Look for it immediately after point."
             (setq continue nil)))))
     (cons begin end)))
 
+(defun rhombulary-sub--keyword-after-p ()
+  "Whether there is a keyword character after point.
+Inspect only the character immediately at point, if any. The character
+may be either a word or keyword constituent, according to the syntax
+table in effect for the buffer."
+  (looking-at-p "\\=\\(?:\\sw\\|\\s_\\)"))
+
+(defun rhombulary-sub--keyword-before-p ()
+  "Whether there is a keyword character before point.
+Inspect only the character immediately before point, if any. The
+character may be either a word or keyword constituent, according to the
+syntax table in effect for the buffer."
+  (when (> (point) (point-min))
+    (save-excursion
+      (backward-char 1)
+      (rhombulary-sub--keyword-after-p))))
+
 (defun rhombulary-company-grab-dotted-symbol ()
-  "Like `company-grab-symbol', but allowing \".\" separators.
-If point is at the end of a sequence of dot-separated symbols, or
-positioned after a dot in such a sequence, return the sequence (or
-sub-sequence) as a (PREFIX SUFFIX) tuple of strings around point.
-Otherwise return nil. Do not regard multiple consecutive dots or
+  "Like `rhombulary-company-grab-symbol', but allowing dots.
+Allow \".\" separators only in some cases, depending on how point is
+positioned in relation to them. Return only the prefix, and store
+`rhombulary-sub--suffix'. Do not regard multiple consecutive dots or
 beginning or ending dots as part of a symbol sequence."
-  (cond
-   ((looking-at "\\_>" t)
-    (list
-     (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-       (buffer-substring (car bounds) (cdr bounds)))
-     ""))
-   ((eq (char-before) ?.)
-    (list
-     (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-       (buffer-substring (car bounds) (cdr bounds)))
-     (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
-       (buffer-substring (car bounds) (cdr bounds)))))))
+  (let* ((dot-before (eq (char-before) ?.))
+         (dot-after (eq (char-after) ?.))
+         (prefix+suffix
+          (cond
+           ((and dot-before dot-after)
+            (cons "" ""))
+           (dot-after
+            (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+              (cons (buffer-substring (car bounds) (cdr bounds)) "")))
+           (dot-before
+            (cons
+             (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+               (buffer-substring (car bounds) (cdr bounds)))
+             (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
+               (buffer-substring (car bounds) (cdr bounds)))))
+           (t
+            (let ((kw-before (rhombulary-sub--keyword-before-p))
+                  (kw-after (rhombulary-sub--keyword-after-p)))
+              (cond
+               ((and kw-before kw-after)
+                (cons (company-grab-symbol) (company-grab-symbol-suffix)))
+               (kw-before
+                (cons
+                 (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+                   (buffer-substring (car bounds) (cdr bounds)))
+                 ""))
+               (kw-after
+                (cons "" (company-grab-symbol-suffix)))
+               (t (cons "" ""))))))))
+    (prog1 (car prefix+suffix)
+      (setq rhombulary-sub--suffix (cdr prefix+suffix)))))
 
 ;;;###autoload
 (defun company-rhombulary-dotted (command &optional arg &rest ignored)
@@ -199,9 +252,10 @@ remaining arguments are IGNORED."
     (_ (apply #'company-rhombulary command arg ignored))))
 
 (defun rhombulary-company-grab-at-exp-symbol ()
-  "Like `company-grab-symbol', but for @-prefixed symbols.
-If point is at an \"@\"-prefixed symbol, return it as a (PREFIX SUFFIX)
-tuple of strings without the first ?@ character. Otherwise return nil."
+  "Like `rhombulary-company-grab-symbol', but for @-prefixed symbols.
+If point is at an \"@\"-prefixed symbol, return its PREFIX without the
+first ?@ character, and store any suffix as `rhombulary-sub--suffix'.
+Otherwise return nil."
   (let ((begin (save-excursion
                  (skip-syntax-backward "w_")
                  (when (eq (char-before) ?@)
@@ -211,8 +265,8 @@ tuple of strings without the first ?@ character. Otherwise return nil."
                    (skip-syntax-forward "w_")
                    (point)))
             (middle (point)))
-        (list (buffer-substring begin middle)
-              (buffer-substring middle end))))))
+        (prog1 (buffer-substring begin middle)
+          (setq rhombulary-sub--suffix (buffer-substring middle end)))))))
 
 ;;;###autoload
 (defun company-rhombulary-at-exp (command &optional arg &rest ignored)
