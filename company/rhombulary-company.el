@@ -177,36 +177,34 @@ syntax table in effect for the buffer."
 Allow \".\" separators only in some cases, depending on how point is
 positioned in relation to them. Return only the prefix, and store
 `rhombulary-sub--suffix'. Do not regard multiple consecutive dots or
-beginning or ending dots as part of a symbol sequence."
-  (let* ((dot-before (eq (char-before) ?.))
-         (dot-after (eq (char-after) ?.))
+beginning or ending dots as part of a symbol sequence. If on the other
+hand the \".\" character is regarded a symbol constituent then treat it
+as such and not as a separator."
+  (let* ((kw-before (rhombulary-sub--keyword-before-p))
+         (kw-after (rhombulary-sub--keyword-after-p))
          (prefix+suffix
-          (cond
-           ((and dot-before dot-after)
-            (cons "" ""))
-           (dot-after
-            (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-              (cons (buffer-substring (car bounds) (cdr bounds)) "")))
-           (dot-before
-            (cons
-             (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-               (buffer-substring (car bounds) (cdr bounds)))
-             (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
-               (buffer-substring (car bounds) (cdr bounds)))))
-           (t
-            (let ((kw-before (rhombulary-sub--keyword-before-p))
-                  (kw-after (rhombulary-sub--keyword-after-p)))
-              (cond
-               ((and kw-before kw-after)
-                (cons (company-grab-symbol) (company-grab-symbol-suffix)))
-               (kw-before
-                (cons
-                 (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-                   (buffer-substring (car bounds) (cdr bounds)))
-                 ""))
-               (kw-after
-                (cons "" (company-grab-symbol-suffix)))
-               (t (cons "" ""))))))))
+          (if kw-before
+           (if kw-after
+               (cons (company-grab-symbol) (company-grab-symbol-suffix))
+             (cons (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+                     (buffer-substring (car bounds) (cdr bounds)))
+                   ""))
+           (let ((dot-before (eq (char-before) ?.)))
+             (if kw-after
+                 (if dot-before
+                     (cons
+                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+                        (buffer-substring (car bounds) (cdr bounds)))
+                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
+                        (buffer-substring (car bounds) (cdr bounds))))
+                   (cons "" (company-grab-symbol-suffix)))
+               (let ((dot-after (eq (char-after) ?.)))
+                 (if (and dot-before (not dot-after))
+                     (cons
+                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+                        (buffer-substring (car bounds) (cdr bounds)))
+                      "")
+                   (cons "" ""))))))))
     (prog1 (car prefix+suffix)
       (setq rhombulary-sub--suffix (cdr prefix+suffix)))))
 
