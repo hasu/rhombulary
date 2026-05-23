@@ -21,15 +21,18 @@
 ;; the same name, which can be useful for looking up the different
 ;; help strings, even though the actual completion is the same.
 ;;
-;; All the backends do prefix completion only, regardless of the
-;; effective `completion-styles-alist'. Any suffix is deleted after a
-;; successful completion with a `post-completion' action. This
-;; behavior is intended to make it convenient to switch between
-;; different names of the same prefix, for example for replacing
+;; All the backends check the `rhombulary-company-adjust-boundaries'
+;; option for conditionally implementing the `adjust-boundaries'
+;; command to ask Company not to "adjust" the boundaries. This is to
+;; make it possible to unconditionally retain any suffix so that it
+;; gets deleted after a successful completion. This behavior is
+;; intended to make it convenient to switch between different names of
+;; the same prefix. As an example one might replace
 ;; "call-with-|current-continuation" with
-;; "call-with-|escape-continuation", or for replacing any name
-;; appearing after a "List.|" prefix. The backends do have differences
-;; with respect to what they include in the prefix and the suffix.
+;; "call-with-|escape-continuation", with "current-continuation" being
+;; the suffix (following the cursor position). The backends do have
+;; differences with respect to what they include in the prefix and the
+;; suffix.
 ;;
 ;; All four backends implement the `quickhelp-string' command in
 ;; order to provide hover help via `company-quickhelp-local-mode', if
@@ -60,39 +63,37 @@
 (require 'rhombulary) ;; for `rhombulary-value'
 (require 'rhombulary-capf)
 
-(defvar-local rhombulary-sub--suffix nil)
+(defcustom rhombulary-company-adjust-boundaries nil
+  "Whether to adjust-boundaries to keep suffix intact.
+Whether to have the Company backends `adjust-boundaries' in order to ask
+Company not to adjust either the prefix or the suffix."
+  :type 'boolean
+  :safe #'booleanp
+  :group 'rhombulary)
 
 (defun rhombulary-company-grab-symbol ()
-  "Like `company-grab-symbol', but store any symbol suffix.
-Grab even if the point is in the middle of a symbol, and return PREFIX,
-and store `rhombulary-sub--suffix', either of which may be the empty
-string. Note that the definition of what is considered a symbol depends
-on the syntax class definitions in effect."
-  (let ((middle (point))
-        (end (save-excursion
-               (skip-syntax-forward "w_")
-               (point)))
-        (begin (save-excursion
-                 (skip-syntax-backward "w_")
-                 (point))))
-    (prog1 (buffer-substring begin middle)
-      (setq rhombulary-sub--suffix (buffer-substring middle end)))))
-
-(defun rhombulary-delete-suffix ()
-  "Delete any stored suffix at point."
-  (when (and rhombulary-sub--suffix
-             (looking-at-p (regexp-quote rhombulary-sub--suffix)))
-    (let* ((beg (point))
-           (end (+ beg (length rhombulary-sub--suffix))))
-      (delete-region beg end))))
+  "Like `company-grab-symbol-parts', but simpler.
+Grab even if the point is in the middle of a symbol, and return (PREFIX
+SUFFIX), either of which may be the empty string. Note that the
+definition of what is considered a symbol depends on the syntax class
+definitions in effect."
+  (let* ((middle (point))
+         (end (save-excursion
+                (skip-syntax-forward "w_")
+                (point)))
+         (begin (save-excursion
+                  (skip-syntax-backward "w_")
+                  (point)))
+         (prefix (buffer-substring begin middle))
+         (suffix (buffer-substring middle end)))
+    (list prefix suffix)))
 
 ;;;###autoload
-(defun company-rhombulary (command &optional arg &rest ignored)
+(defun company-rhombulary (command &optional arg &rest rest)
   "Rhombulary backend for Company.
-COMMAND and ARG are as documented for Company backends, and any
-remaining arguments are IGNORED."
+COMMAND and ARG are as documented for Company backends, as are the REST
+of the arguments."
   (interactive (list 'interactive))
-  (ignore ignored)
   (pcase command
     ('interactive (company-begin-backend 'company-rhombulary))
     ('init
@@ -100,7 +101,12 @@ remaining arguments are IGNORED."
      ;; if that fails, which will lead to the backend being disabled.
      (rhombulary-value 'bluebox-lookup-table t))
     ('prefix (rhombulary-company-grab-symbol))
-    ('post-completion (rhombulary-delete-suffix))
+    ('adjust-boundaries
+     (when rhombulary-company-adjust-boundaries
+       (let ((prefix (car rest))
+             (suffix (cadr rest)))
+         (when (and prefix suffix)
+           (cons prefix suffix)))))
     ('candidates
      (all-completions arg (rhombulary-value 'bluebox-lookup-table)))
     ('kind (rhombulary-sub--kind arg))
@@ -155,6 +161,14 @@ keyword characters."
             (setq continue nil)))))
     (cons begin end)))
 
+(defun rhombulary-sub--dotted-symbol-backward ()
+  (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
+    (buffer-substring (car bounds) (cdr bounds))))
+
+(defun rhombulary-sub--dotted-symbol-forward ()
+  (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
+    (buffer-substring (car bounds) (cdr bounds))))
+
 (defun rhombulary-sub--keyword-after-p ()
   "Whether there is a keyword character after point.
 Inspect only the character immediately at point, if any. The character
@@ -175,64 +189,50 @@ syntax table in effect for the buffer."
 (defun rhombulary-company-grab-dotted-symbol ()
   "Like `rhombulary-company-grab-symbol', but allowing dots.
 Allow \".\" separators only in some cases, depending on how point is
-positioned in relation to them. Return only the prefix, and store
-`rhombulary-sub--suffix'. Do not regard multiple consecutive dots or
-beginning or ending dots as part of a symbol sequence. If on the other
-hand the \".\" character is regarded a symbol constituent then treat it
-as such and not as a separator."
-  (let* ((kw-before (rhombulary-sub--keyword-before-p))
-         (kw-after (rhombulary-sub--keyword-after-p))
-         (prefix+suffix
-          (if kw-before
-           (if kw-after
-               (cons (company-grab-symbol) (company-grab-symbol-suffix))
-             (cons (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-                     (buffer-substring (car bounds) (cdr bounds)))
-                   ""))
-           (let ((dot-before (eq (char-before) ?.)))
-             (if kw-after
-                 (if dot-before
-                     (cons
-                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-                        (buffer-substring (car bounds) (cdr bounds)))
-                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
-                        (buffer-substring (car bounds) (cdr bounds))))
-                   (cons "" (company-grab-symbol-suffix)))
-               (let ((dot-after (eq (char-after) ?.)))
-                 (if (and dot-before (not dot-after))
-                     (cons
-                      (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
-                        (buffer-substring (car bounds) (cdr bounds)))
-                      "")
-                   (cons "" ""))))))))
-    (prog1 (car prefix+suffix)
-      (setq rhombulary-sub--suffix (cdr prefix+suffix)))))
+positioned in relation to them. Return a (PREFIX SUFFIX) tuple. Do not
+regard multiple consecutive dots or beginning or ending dots as part of
+a symbol sequence. If on the other hand the \".\" character is regarded
+a symbol constituent then treat it as such and not as a separator."
+  (let ((kw-before (rhombulary-sub--keyword-before-p))
+        (kw-after (rhombulary-sub--keyword-after-p)))
+    (if kw-before
+        (if kw-after
+            (list (company-grab-symbol) (company-grab-symbol-suffix))
+          (list (rhombulary-sub--dotted-symbol-backward) ""))
+      (let ((dot-before (eq (char-before) ?.)))
+        (if kw-after
+            (if dot-before
+                (list (rhombulary-sub--dotted-symbol-backward)
+                      (rhombulary-sub--dotted-symbol-forward))
+              (list "" (company-grab-symbol-suffix)))
+          (let ((dot-after (eq (char-after) ?.)))
+            (if (and dot-before (not dot-after))
+                (list (rhombulary-sub--dotted-symbol-backward) "")
+              (list "" ""))))))))
 
 ;;;###autoload
-(defun company-rhombulary-dotted (command &optional arg &rest ignored)
+(defun company-rhombulary-dotted (command &optional arg &rest rest)
   "Rhombulary backend for Company, but for dot-separated symbols.
-COMMAND and ARG are as documented for Company backends, and any
-remaining arguments are IGNORED."
+COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
     ('interactive (company-begin-backend 'company-rhombulary-dotted))
     ('prefix (rhombulary-company-grab-dotted-symbol))
-    (_ (apply #'company-rhombulary command arg ignored))))
+    (_ (apply #'company-rhombulary command arg rest))))
 
 ;;;###autoload
-(defun company-rhombulary-all (command &optional arg &rest ignored)
+(defun company-rhombulary-all (command &optional arg &rest rest)
   "Rhombulary backend for Company, but with annotations.
 Offers a set of all choices, including annotated duplicate words with
-distinct documentation sources. Only completes at the end of a symbol.
-COMMAND and ARG are as documented for Company backends, and any
-remaining arguments are IGNORED."
+distinct documentation sources. Only completes with a non-empty prefix.
+COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
     ('interactive (company-begin-backend 'company-rhombulary-all))
     ('prefix
-     (when (looking-at "\\_>" t)
-       (company-grab-symbol)))
-    ('post-completion nil)
+     (let ((result (rhombulary-company-grab-symbol)))
+       (unless (equal "" (car result))
+         result)))
     ('candidates
      (mapcan
       (lambda (entry)
@@ -247,12 +247,12 @@ remaining arguments are IGNORED."
     ('annotation (get-text-property 0 'from-doc arg))
     ;; All the other commands are the same. The 'candidates command will
     ;; just have produced the candidates string list differently.
-    (_ (apply #'company-rhombulary command arg ignored))))
+    (_ (apply #'company-rhombulary command arg rest))))
 
 (defun rhombulary-company-grab-at-exp-symbol ()
   "Like `rhombulary-company-grab-symbol', but for @-prefixed symbols.
-If point is at an \"@\"-prefixed symbol, return its PREFIX without the
-first ?@ character, and store any suffix as `rhombulary-sub--suffix'.
+If point is at an \"@\"-prefixed symbol, return its prefix without the
+first ?@ character, together with any suffix as a (PREFIX SUFFIX) tuple.
 Otherwise return nil."
   (let ((begin (save-excursion
                  (skip-syntax-backward "w_")
@@ -263,21 +263,20 @@ Otherwise return nil."
                    (skip-syntax-forward "w_")
                    (point)))
             (middle (point)))
-        (prog1 (buffer-substring begin middle)
-          (setq rhombulary-sub--suffix (buffer-substring middle end)))))))
+        (list (buffer-substring begin middle)
+              (buffer-substring middle end))))))
 
 ;;;###autoload
-(defun company-rhombulary-at-exp (command &optional arg &rest ignored)
+(defun company-rhombulary-at-exp (command &optional arg &rest rest)
   "Rhombulary backend for Company, but for @-prefixed symbols.
-COMMAND and ARG are as documented for Company backends, and any
-remaining arguments are IGNORED."
+COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
     ('interactive (company-begin-backend 'company-rhombulary-at-exp))
     ('prefix (rhombulary-company-grab-at-exp-symbol))
     ;; All the other commands are the same. The 'prefix command will
     ;; just have read `arg' differently.
-    (_ (apply #'company-rhombulary command arg ignored))))
+    (_ (apply #'company-rhombulary command arg rest))))
 
 ;;;###autoload
 (defun rhombulary-company-complete ()
