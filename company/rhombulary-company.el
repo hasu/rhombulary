@@ -197,7 +197,8 @@ a symbol constituent then treat it as such and not as a separator."
         (kw-after (rhombulary-sub--keyword-after-p)))
     (if kw-before
         (if kw-after
-            (list (company-grab-symbol) (company-grab-symbol-suffix))
+            (list (rhombulary-sub--dotted-symbol-backward)
+                  (rhombulary-sub--dotted-symbol-forward))
           (list (rhombulary-sub--dotted-symbol-backward) ""))
       (let ((dot-before (eq (char-before) ?.)))
         (if kw-after
