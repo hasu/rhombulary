@@ -255,17 +255,12 @@ COMMAND and ARG and REST are as documented for Company backends."
 If point is at an \"@\"-prefixed symbol, return its prefix without the
 first ?@ character, together with any suffix as a (PREFIX SUFFIX) tuple.
 Otherwise return nil."
-  (let ((begin (save-excursion
-                 (skip-syntax-backward "w_")
-                 (when (eq (char-before) ?@)
-                   (point)))))
-    (when begin
-      (let ((end (save-excursion
-                   (skip-syntax-forward "w_")
-                   (point)))
-            (middle (point)))
-        (list (buffer-substring begin middle)
-              (buffer-substring middle end))))))
+  (when-let* ((bounds (rhombulary-bounds-of-at-exp-symbol-at-point)))
+    (let ((middle (point))
+          (begin (car bounds))
+          (end (cdr bounds)))
+      (list (buffer-substring begin middle)
+            (buffer-substring middle end)))))
 
 ;;;###autoload
 (defun company-rhombulary-at-exp (command &optional arg &rest rest)

@@ -166,32 +166,54 @@ Only do that if the `company-doc-buffer' function is defined."
    :company-quickhelp 'rhombulary-sub--help)
   "The property list returned by the CAPFs.")
 
+(defun rhombulary-bounds-of-symbol-at-point ()
+  "Like `bounds-of-thing-at-point' for a symbol, but simpler.
+Return (START . END) positions, which may be the same if there is no
+symbol at point."
+  (let ((end (save-excursion
+               (skip-syntax-forward "w_")
+               (point)))
+        (start (save-excursion
+                 (skip-syntax-backward "w_")
+                 (point))))
+    (cons start end)))
+
+(defun rhombulary-bounds-of-at-exp-symbol-at-point ()
+  "Like `bounds-of-thing-at-point' for a symbol, but simpler.
+Return (START . END) positions, excluding the \"@\" prefix, or nil if
+there is no such prefix. Any \"@\" must appear before the cursor
+position."
+  (let* ((middle (point))
+         (start (save-excursion
+                  (skip-syntax-backward "w_")
+                  (let ((p (point)))
+                    (if (eq (char-before) ?@)
+                        p
+                      (when (and (< p middle) (eq (char-after) ?@))
+                        (1+ p)))))))
+    (when start
+      (let ((end (save-excursion
+                   (skip-syntax-forward "w_")
+                   (point))))
+        (cons start end)))))
+
+;;;###autoload
 (defun rhombulary-capf ()
   "Rhombulary CAPF.
 Do a prefix search of the symbol at point from a generated dictionary.
 Do not complete if there is no symbol at point."
-  (let ((table (rhombulary-value 'bluebox-lookup-table)))
-    (when table
-      (let ((bounds (bounds-of-thing-at-point 'symbol)))
+  (let ((bounds (rhombulary-bounds-of-symbol-at-point)))
+    (unless (= (point) (car bounds) (cdr bounds))
+      (when-let* ((table (rhombulary-value 'bluebox-lookup-table)))
         `(,(car bounds) ,(cdr bounds) ,table ,@rhombulary-capf-props)))))
 
-(defun rhombulary-sub--at-exp-bounds ()
-  "Get symbol bounds without its \"@\" prefix."
-  (when (looking-at "\\_>" t)
-    (let ((end (point)))
-      (save-excursion
-	(skip-syntax-backward "w_")
-	(when (eq (char-after) ?@)
-	  (cons (1+ (point)) end))))))
-
+;;;###autoload
 (defun rhombulary-capf-at-exp ()
   "Rhombulary CAPF, but for @-prefixed symbols.
 Do not complete if there is no \"@\" prefix."
-  (let ((bounds (rhombulary-sub--at-exp-bounds)))
-    (when bounds
-      (let ((table (rhombulary-value 'bluebox-lookup-table)))
-        (when table
-          `(,(car bounds) ,(cdr bounds) ,table ,@rhombulary-capf-props))))))
+  (when-let* ((bounds (rhombulary-bounds-of-at-exp-symbol-at-point))
+              (table (rhombulary-value 'bluebox-lookup-table)))
+    `(,(car bounds) ,(cdr bounds) ,table ,@rhombulary-capf-props)))
 
 (provide 'rhombulary-capf)
 

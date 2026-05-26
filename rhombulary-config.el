@@ -78,7 +78,7 @@ and `rhombulary-additional-words'."
 
        (defcustom ,raim-sym
          ,raim
-         ,(concat "Whether include only ranked modules for " lang ".\n"
+         ,(concat "Whether to include only ranked modules for " lang ".\n"
                   "That is in addition to any `rhombulary-included-modules'.\n"
                   "See `rhombulary-ranked-as-included-modules'.")
          :type 'boolean
