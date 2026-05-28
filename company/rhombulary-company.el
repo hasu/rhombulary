@@ -6,17 +6,17 @@
 ;; See the end of this file for licensing information.
 
 ;;; Commentary:
-;; This package defines a `company-rhombulary' Company backend for Racket
+;; This package defines a `rhombulary-company' Company backend for Racket
 ;; name completion based on Rhombulary managed name tables.
 ;;
-;; A `company-rhombulary-at-exp' variant of the backend is also included
+;; A `rhombulary-company-at-exp' variant of the backend is also included
 ;; to support the Scribble "@" syntax.
 ;;
-;; A `company-rhombulary-dotted' variant of the backend is also
+;; A `rhombulary-company-dotted' variant of the backend is also
 ;; included to support qualified ("." separated) names, as are common
 ;; in Rhombus.
 ;;
-;; A `company-rhombulary-all' variant of the `company-rhombulary'
+;; A `rhombulary-company-all' variant of the `rhombulary-company'
 ;; backend is also included to support completion of definitions of
 ;; the same name, which can be useful for looking up the different
 ;; help strings, even though the actual completion is the same.
@@ -53,7 +53,7 @@
 ;; `rhombulary-company-default-kind' are both set to nil then the
 ;; feature is effectively disabled.
 ;;
-;; The `company-rhombulary-all' backend additionally supports the
+;; The `rhombulary-company-all' backend additionally supports the
 ;; `annotation' command for disambiguation of completions of the same
 ;; name.
 
@@ -89,13 +89,13 @@ definitions in effect."
     (list prefix suffix)))
 
 ;;;###autoload
-(defun company-rhombulary (command &optional arg &rest rest)
+(defun rhombulary-company (command &optional arg &rest rest)
   "Rhombulary backend for Company.
 COMMAND and ARG are as documented for Company backends, as are the REST
 of the arguments."
   (interactive (list 'interactive))
   (pcase command
-    ('interactive (company-begin-backend 'company-rhombulary))
+    ('interactive (company-begin-backend 'rhombulary-company))
     ('init
      ;; This calls `rhombulary-load' if necessary, and raises an error
      ;; if that fails, which will lead to the backend being disabled.
@@ -162,10 +162,12 @@ keyword characters."
     (cons begin end)))
 
 (defun rhombulary-sub--dotted-symbol-backward ()
+  "Extract symbol sequence backward from point."
   (let ((bounds (rhombulary-bounds-of-dotted-symbol-backward)))
     (buffer-substring (car bounds) (cdr bounds))))
 
 (defun rhombulary-sub--dotted-symbol-forward ()
+  "Extract symbol sequence forward from point."
   (let ((bounds (rhombulary-bounds-of-dotted-symbol-forward)))
     (buffer-substring (car bounds) (cdr bounds))))
 
@@ -212,24 +214,24 @@ a symbol constituent then treat it as such and not as a separator."
               (list "" ""))))))))
 
 ;;;###autoload
-(defun company-rhombulary-dotted (command &optional arg &rest rest)
+(defun rhombulary-company-dotted (command &optional arg &rest rest)
   "Rhombulary backend for Company, but for dot-separated symbols.
 COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
-    ('interactive (company-begin-backend 'company-rhombulary-dotted))
+    ('interactive (company-begin-backend 'rhombulary-company-dotted))
     ('prefix (rhombulary-company-grab-dotted-symbol))
-    (_ (apply #'company-rhombulary command arg rest))))
+    (_ (apply #'rhombulary-company command arg rest))))
 
 ;;;###autoload
-(defun company-rhombulary-all (command &optional arg &rest rest)
+(defun rhombulary-company-all (command &optional arg &rest rest)
   "Rhombulary backend for Company, but with annotations.
 Offers a set of all choices, including annotated duplicate words with
 distinct documentation sources. Only completes with a non-empty prefix.
 COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
-    ('interactive (company-begin-backend 'company-rhombulary-all))
+    ('interactive (company-begin-backend 'rhombulary-company-all))
     ('prefix
      (let ((result (rhombulary-company-grab-symbol)))
        (unless (equal "" (car result))
@@ -248,7 +250,7 @@ COMMAND and ARG and REST are as documented for Company backends."
     ('annotation (get-text-property 0 'from-doc arg))
     ;; All the other commands are the same. The 'candidates command will
     ;; just have produced the candidates string list differently.
-    (_ (apply #'company-rhombulary command arg rest))))
+    (_ (apply #'rhombulary-company command arg rest))))
 
 (defun rhombulary-company-grab-at-exp-symbol ()
   "Like `rhombulary-company-grab-symbol', but for @-prefixed symbols.
@@ -263,36 +265,36 @@ Otherwise return nil."
             (buffer-substring middle end)))))
 
 ;;;###autoload
-(defun company-rhombulary-at-exp (command &optional arg &rest rest)
+(defun rhombulary-company-at-exp (command &optional arg &rest rest)
   "Rhombulary backend for Company, but for @-prefixed symbols.
 COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
-    ('interactive (company-begin-backend 'company-rhombulary-at-exp))
+    ('interactive (company-begin-backend 'rhombulary-company-at-exp))
     ('prefix (rhombulary-company-grab-at-exp-symbol))
     ;; All the other commands are the same. The 'prefix command will
     ;; just have read `arg' differently.
-    (_ (apply #'company-rhombulary command arg rest))))
+    (_ (apply #'rhombulary-company command arg rest))))
 
 ;;;###autoload
 (defun rhombulary-company-complete ()
-  "Complete only with `company-rhombulary'."
+  "Complete only with `rhombulary-company'."
   (interactive)
-  (let ((company-backends '(company-rhombulary)))
+  (let ((company-backends '(rhombulary-company)))
     (company-complete)))
 
 ;;;###autoload
 (defun rhombulary-company-complete-all ()
-  "Complete only with `company-rhombulary-all'."
+  "Complete only with `rhombulary-company-all'."
   (interactive)
-  (let ((company-backends '(company-rhombulary-all)))
+  (let ((company-backends '(rhombulary-company-all)))
     (company-complete)))
 
 ;;;###autoload
 (defun rhombulary-company-complete-at-exp ()
-  "Complete only with `company-rhombulary-at-exp'."
+  "Complete only with `rhombulary-company-at-exp'."
   (interactive)
-  (let ((company-backends '(company-rhombulary-at-exp)))
+  (let ((company-backends '(rhombulary-company-at-exp)))
     (company-complete)))
 
 (defun rhombulary-company-capf-complete ()
