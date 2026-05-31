@@ -219,7 +219,7 @@ Do not complete if there is no \"@\" prefix."
 
 ;;; rhombulary-capf.el ends here
 
-;; Copyright (C) 2025 Tero Hasu
+;; Copyright (C) 2025-2026 Tero Hasu
 ;;
 ;; This program is free software: you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by

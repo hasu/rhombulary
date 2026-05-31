@@ -278,10 +278,10 @@ An alternative solution would be to remove ~racket-complete-at-point~ from ~comp
 
 Neither of the above workarounds is required when completion is not configured to use those functions, as might be the case for example if using Company without the ~company-capf~ backend.
 
-* Screenshots
-
-- https://tero.hasu.is/screenshots/rhombulary/
-
 * License
 
 Rhombulary is open source software. Its Emacs Lisp code is made available under [[./licenses/LICENSE-GPLv3.txt][GPL version 3]] or later, while its Racket code is available under the [[./licenses/LICENSE-MIT.txt][MIT license]], except where otherwise noted in the source files themselves.
+* See Also
+
+- screenshots :: https://tero.hasu.is/rhombulary/screenshots/
+- Racket API documentation :: https://tero.hasu.is/rhombulary/api-doc/

@@ -1,8 +1,8 @@
 #lang info
 (define name "Rhombulary")
 (define blurb
-  '("Scribble-documented API name lookup for Emacs"
-    " based on ahead-of-time generated global symbol tables"))
+  '("Rackety name completion in Emacs"
+    " based on Scribbled API documentation"))
 (define scribblings '(("rhombulary.scrbl" ())))
 (define deps '(("base" #:version "8.4.0.2")
                "data-lib" "racket-index" "scribble-lib"))

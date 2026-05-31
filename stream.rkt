@@ -28,3 +28,11 @@
            prompt-tag))))
 
   (do-seq))
+
+#|
+
+Copyright (C) 2026 Tero Hasu
+Distributed under the MIT license.
+See the file "LICENSE-MIT.txt" for the full license text.
+
+|#

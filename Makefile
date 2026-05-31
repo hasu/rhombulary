@@ -23,4 +23,4 @@ doc : html-doc
 
 # nicer, but not supported for a GitHub README
 html-doc :
-	scribble ++main-xref-in --redirect-main http://docs.racket-lang.org/ --html --dest web $(PACKAGE_NAME).scrbl
+	scribble ++main-xref-in --redirect-main http://docs.racket-lang.org/ --html --dest api-doc --dest-name index.html $(PACKAGE_NAME).scrbl

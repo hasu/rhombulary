@@ -3,12 +3,10 @@
 .\#*
 *.swp
 .DS_Store
-/ractionary-*.el
 *.elc
-racket-mode
 compiled/
 retired/
 local.mk
+/api-doc/
 /doc/
-/gh-pages/
-/web/
+/screenshots/
