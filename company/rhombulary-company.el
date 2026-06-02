@@ -21,11 +21,8 @@
 ;; the same name, which can be useful for looking up the different
 ;; help strings, even though the actual completion is the same.
 ;;
-;; All the backends check the `rhombulary-company-adjust-boundaries'
-;; option for conditionally implementing the `adjust-boundaries'
-;; command to ask Company not to "adjust" the boundaries. This is to
-;; make it possible to unconditionally retain any suffix so that it
-;; gets deleted after a successful completion. This behavior is
+;; All the backends check the `rhombulary-company-delete-suffix-only'
+;; option to otherwise ignore but delete any suffix. This behavior is
 ;; intended to make it convenient to switch between different names of
 ;; the same prefix. As an example one might replace
 ;; "call-with-|current-continuation" with
@@ -63,10 +60,11 @@
 (require 'rhombulary) ;; for `rhombulary-value'
 (require 'rhombulary-capf)
 
-(defcustom rhombulary-company-adjust-boundaries nil
-  "Whether to adjust-boundaries to keep suffix intact.
-Whether to have the Company backends `adjust-boundaries' in order to ask
-Company not to adjust either the prefix or the suffix."
+(defcustom rhombulary-company-delete-suffix-only nil
+  "Whether to ignore suffix for filtering, but delete it.
+In this case the symbol suffix at point when starting completion is not
+used for filtering candidates, but it is unconditionally deleted on
+completion."
   :type 'boolean
   :safe #'booleanp
   :group 'rhombulary)
@@ -88,6 +86,23 @@ definitions in effect."
          (suffix (buffer-substring middle end)))
     (list prefix suffix)))
 
+(defvar-local rhombulary-sub--suffix nil)
+
+(defun rhombulary-sub--record-suffix (tuple)
+  "Maybe drop and record suffix from (PREFIX SUFFIX) TUPLE."
+  (if (and tuple rhombulary-company-delete-suffix-only)
+      (prog1 (list (car tuple) "")
+        (setq rhombulary-sub--suffix (cadr tuple)))
+    tuple))
+
+(defun rhombulary-delete-suffix ()
+  "Delete any stored suffix at point."
+  (when (and rhombulary-sub--suffix
+             (looking-at-p (regexp-quote rhombulary-sub--suffix)))
+    (let* ((beg (point))
+           (end (+ beg (length rhombulary-sub--suffix))))
+      (delete-region beg end))))
+
 ;;;###autoload
 (defun rhombulary-company (command &optional arg &rest rest)
   "Rhombulary backend for Company.
@@ -100,15 +115,18 @@ of the arguments."
      ;; This calls `rhombulary-load' if necessary, and raises an error
      ;; if that fails, which will lead to the backend being disabled.
      (rhombulary-value 'bluebox-lookup-table t))
-    ('prefix (rhombulary-company-grab-symbol))
-    ('adjust-boundaries
-     (when rhombulary-company-adjust-boundaries
-       (let ((prefix (car rest))
-             (suffix (cadr rest)))
-         (when (and prefix suffix)
-           (cons prefix suffix)))))
+    ('prefix
+     (rhombulary-sub--record-suffix (rhombulary-company-grab-symbol)))
+    ('post-completion
+     (when rhombulary-company-delete-suffix-only
+       (rhombulary-delete-suffix)))
     ('candidates
-     (all-completions arg (rhombulary-value 'bluebox-lookup-table)))
+     (let ((predicate (unless rhombulary-company-delete-suffix-only
+                        (let ((suffix (car rest)))
+                          (unless (string-empty-p suffix)
+                            (lambda (cell)
+                              (string-suffix-p suffix (car cell))))))))
+       (all-completions arg (rhombulary-value 'bluebox-lookup-table) predicate)))
     ('kind (rhombulary-sub--kind arg))
     ('meta (rhombulary-sub--meta arg))
     ('doc-buffer
@@ -220,7 +238,7 @@ COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
     ('interactive (company-begin-backend 'rhombulary-company-dotted))
-    ('prefix (rhombulary-company-grab-dotted-symbol))
+    ('prefix (rhombulary-sub--record-suffix (rhombulary-company-grab-dotted-symbol)))
     (_ (apply #'rhombulary-company command arg rest))))
 
 ;;;###autoload
@@ -235,12 +253,17 @@ COMMAND and ARG and REST are as documented for Company backends."
     ('prefix
      (let ((result (rhombulary-company-grab-symbol)))
        (unless (equal "" (car result))
-         result)))
+         (rhombulary-sub--record-suffix result))))
     ('candidates
      (mapcan
       (lambda (entry)
-        (let ((word (car entry)))
-          (when (string-prefix-p arg word)
+        (let ((word (car entry))
+              (suffix (unless rhombulary-company-delete-suffix-only
+                        (let ((suffix (car rest)))
+                          (unless (string-empty-p suffix)
+                            suffix)))))
+          (when (and (string-prefix-p arg word)
+                     (or (not suffix) (string-suffix-p suffix word)))
             (let ((choices (cdr entry)))
               (mapcar
                (lambda (choice)
@@ -271,7 +294,7 @@ COMMAND and ARG and REST are as documented for Company backends."
   (interactive (list 'interactive))
   (pcase command
     ('interactive (company-begin-backend 'rhombulary-company-at-exp))
-    ('prefix (rhombulary-company-grab-at-exp-symbol))
+    ('prefix (rhombulary-sub--record-suffix (rhombulary-company-grab-at-exp-symbol)))
     ;; All the other commands are the same. The 'prefix command will
     ;; just have read `arg' differently.
     (_ (apply #'rhombulary-company command arg rest))))
