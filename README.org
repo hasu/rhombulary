@@ -1,11 +1,20 @@
 #+TITLE: Rhombulary
+#+KEYWORDS: website terohasu
+#+SITE_FILE: rhombulary-homepage.html
+#+PAGE_META: title = "Rhombulary"
+#+PAGE_META: url = "/rhombulary/"
+#+PAGE_META: date = "2026-03-12T17:40:34+01:00"
+#+PAGE_META: lastmod = "2026-06-14T18:42:13+00:00"
+#+PAGE_META: tags = ["Emacs", "Racket", "Rhombulary", "Scribble", "software", "Zuo"]
+#+VIEW_ACTION: export_hugo_page
+#+OPTIONS: toc:nil
 
 /Rhombulary/ is a "Rhombus vocabulary" library for [[https://www.gnu.org/software/emacs/][Emacs]] that implements simple table lookup based content completion. Completion is context insensitive, drawing from a predefined collection of words (typically names), with [[https://company-mode.github.io/][Company]] and CAPF (~completion-at-point-functions~) as supported completion methods. The implementation relies on lookup tables generated ahead of time based on documentation indexes built by Racket's [[https://docs.racket-lang.org/scribble/][Scribble]] documentation tool for a local installation of Racket. Emacs buffer or mode local choice of word tables is supported to allow for customization of word selection and definition ordering for different languages, as Scribble is used for documenting not only [[https://racket-lang.org/][Racket]] language APIs, but also those of [[https://rhombus-lang.org/][Rhombus]], [[https://docs.racket-lang.org/zuo/][Zuo]], and others. Rhombulary is likely to be a better fit for languages in which it is customary to use longer, mostly unambiguous and unqualified names, and languages like Scheme in the Lisp-1 tradition ought to be better than most in that respect.
 
 * Motivation
 
 The specific motivations for creating Rhombulary were to:
-- automate dictionary (re)generation and (re)loading for Emacs (as compared to [[https://github.com/bldl/ractionary][Ractionary]], requiring makefile invocations from the command line);
+- automate dictionary (re)generation and (re)loading for Emacs (as compared to [[https://tero.hasu.is/ractionary][Ractionary]], requiring makefile invocations from the command line);
 - support dictionary configuration with the Emacs ~defcustom~ facility; and
 - allow Zuo content assist with Zuo names only (since Zuo runs in a different VM, and cannot use all of the Racket libraries).
 
@@ -36,7 +45,7 @@ The package comes with its own Scribble-based documentation for the Racket API, 
 
 In order to make use of the package(s) to do content completion some configuration is required. Notably, completion support should be configured for Emacs modes as required, either using the [[#company][Company]] or [[#capf][CAPF]] functions.
 
-It may also be useful to define a keybinding for at least the ~rhombulary-reload~ command, to be able to conveniently trigger the regeneration of the completion dictionary if it is out of date. It may also be a good idea to execute that command interactively at least once after Rhombulary installation to see if there are any errors in dictionary generation. This may reveal the need to do further configuration, such as setting the ~rhombulary-racket-program~ to name the Racket executable to use to run the generator, which then also determines the Racket installation whose scribbled documentation is to be used as input.
+Regeneration of the completion dictionary may be triggered with the ~M-x rhombulary-reload~ command if it does not yet exist or if it is out of date. It may be a good idea to execute that command interactively at least once right after initial Rhombulary installation to see if there are any errors in dictionary generation. This may reveal the need to do further configuration, such as setting the ~rhombulary-racket-program~ to name the Racket executable to use to run the generator, which then also determines the Racket installation whose scribbled documentation is to be used as input.
 
 * Commands
 
@@ -153,22 +162,22 @@ If using a Rhombus mode that does not treat "." as a symbol character, then it m
 
 For editing Scribble we likely want both S-expression and @-expression completion support, and if we use the Racket API for document authoring we likely want to prefer Racket APIs, and probably ones from the ~scribble~ collection over most others:
 #+begin_src emacs-lisp :results silent
-  (defun my-scribble-mode-hook ()
-    (setq-local company-backends
-                '(rhombulary-company-at-exp
-                  (company-dabbrev
-                   company-abbrev
-                   :with
-                   rhombulary-company)
-                  company-files))
-    (setq rhombulary-configuration-name "scribble"
-          rhombulary-ranked-language-families '("Racket" "*")
-          rhombulary-ranked-modules '("'#%kernel" "racket/base" "racket" "scribble" "pict")
-          rhombulary-language-family "Racket")
-    (company-mode 1)
-    (company-quickhelp-local-mode 1))
+    (defun my-scribble-mode-hook ()
+      (setq-local company-backends
+                  '(rhombulary-company-at-exp
+                    (company-abbrev
+                     :with
+                     rhombulary-company)
+                    company-dabbrev
+                    company-files))
+      (setq rhombulary-configuration-name "scribble"
+            rhombulary-ranked-language-families '("Racket" "*")
+            rhombulary-ranked-modules '("'#%kernel" "racket/base" "racket" "scribble" "pict")
+            rhombulary-language-family "Racket")
+      (company-mode 1)
+      (company-quickhelp-local-mode 1))
 
-  (add-hook 'scribble-mode-hook #'my-scribble-mode-hook)
+    (add-hook 'scribble-mode-hook #'my-scribble-mode-hook)
 #+end_src
 
 * Documentation Language Families
@@ -283,5 +292,6 @@ Neither of the above workarounds is required when completion is not configured t
 Rhombulary is open source software. Its Emacs Lisp code is made available under [[./licenses/LICENSE-GPLv3.txt][GPL version 3]] or later, while its Racket code is available under the [[./licenses/LICENSE-MIT.txt][MIT license]], except where otherwise noted in the source files themselves.
 * See Also
 
+- source code :: https://github.com/hasu/rhombulary
 - screenshots :: https://tero.hasu.is/rhombulary/screenshots/
 - Racket API documentation :: https://tero.hasu.is/rhombulary/api-doc/
