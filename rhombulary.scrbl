@@ -1,4 +1,15 @@
 #lang scribble/manual
+@;+PRIMARY_ACTION: export-as-site-page-source :site "terohasu" :file "rhombulary-api-doc.scrbl"
+
+@(module front-matter racket/base
+  (provide (all-defined-out))
+  (define data
+    '((date "2026-03-12T17:40:34+01:00")
+      (lastmod "2026-05-27T01:40:17+02:00")
+      (title "Rhombulary Racket API")
+      (url "/rhombulary/api-doc/")
+      (layout "scribble-manual")
+      (tags ("Emacs" "Racket" "Rhombulary" "Scribble")))))
 
 @(require (for-label racket/base racket/contract rhombulary/rhombulary-api rhombulary/rhombulary-cli))
 

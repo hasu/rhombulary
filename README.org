@@ -4,7 +4,7 @@
 #+PAGE_META: title = "Rhombulary"
 #+PAGE_META: url = "/rhombulary/"
 #+PAGE_META: date = "2026-03-12T17:40:34+01:00"
-#+PAGE_META: lastmod = "2026-06-14T18:42:13+00:00"
+#+PAGE_META: lastmod = "2026-06-15T18:42:46+00:00"
 #+PAGE_META: tags = ["Emacs", "Racket", "Rhombulary", "Scribble", "software", "Zuo"]
 #+VIEW_ACTION: export_hugo_page
 #+OPTIONS: toc:nil
@@ -15,7 +15,7 @@
 
 The specific motivations for creating Rhombulary were to:
 - automate dictionary (re)generation and (re)loading for Emacs (as compared to [[https://tero.hasu.is/ractionary][Ractionary]], requiring makefile invocations from the command line);
-- support dictionary configuration with the Emacs ~defcustom~ facility; and
+- support dictionary configuration by setting variables within Emacs (as opposed to editing the generator program); and
 - allow Zuo content assist with Zuo names only (since Zuo runs in a different VM, and cannot use all of the Racket libraries).
 
 * Installation
