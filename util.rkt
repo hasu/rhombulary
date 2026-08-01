@@ -7,7 +7,7 @@
          (for-syntax racket/base syntax/define))
 
 ;;; 
-;;; provide conveniences
+;;; provide and require conveniences
 ;;; 
 
 (define-syntax (define+provide stx)
@@ -24,6 +24,18 @@
   (begin
     (require mod-path ...)
     (provide (all-from-out mod-path ...))))
+
+(define (dynamic-require-or-default mod provided dflt)
+  (with-handlers ([exn:fail? (lambda (e) dflt)])
+    (dynamic-require mod provided)))
+
+(module+ test
+  (require rackunit)
+  (check-pred procedure? (dynamic-require-or-default 'rackunit 'check-pred #f))
+  (check-false (dynamic-require-or-default 'rackunit-nxist 'check-pred #f))
+  (check-false (dynamic-require-or-default 'rackunit 'check-pred-nxist #f))
+  (check-match (dynamic-require-or-default 'setup/language-family 'get-language-families #f)
+               (or (? procedure?) #f)))
 
 ;;; 
 ;;; binding conveniences

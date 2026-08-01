@@ -19,6 +19,9 @@ raco-install :
 raco-uninstall :
 	raco pkg uninstall $(PACKAGE_NAME)
 
+test :
+	raco test .
+
 doc : html-doc
 
 # nicer, but not supported for a GitHub README

@@ -80,10 +80,19 @@
 (define (dentry-mod-path? dentry)
   (and (dentry-module-kind dentry) #t))
 
+(define-values (dyn-exported-index-desc*? dyn-exported-index-desc*-extras)
+  (let ((p? (dynamic-require-or-default 'scribble/manual-struct 'exported-index-desc*? #f))
+        (default-get-extras (lambda (_) #hasheq())))
+    (if p?
+        (values p? (dynamic-require-or-default 'scribble/manual-struct 
+                                               'exported-index-desc*-extras
+                                               default-get-extras))
+        (values (lambda (_) #f) default-get-extras))))
+
 ;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
 (define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)
   (cond
-    ((exported-index-desc*? desc) (exported-index-desc*-extras desc))
+    ((dyn-exported-index-desc*? desc) (dyn-exported-index-desc*-extras desc))
     ((index-desc? desc) (index-desc-extras desc))
     (else #hasheq())))
 
@@ -121,12 +130,13 @@
 
   (stream-returning do-entry (in-list (xref-index xref))))
 
-#;
-(let ()
+(module+ test
+  (require rackunit)
   (define xref (load-collections-xref))
-  (define s (dentry-stream xref))
-  (for ((entry (stream-take s 7)))
-    (writeln entry)))
+  (for ((entry (in-list (xref-index xref))))
+    (define desc (entry-desc entry))
+    (define extras (entry-desc-extras desc))
+    (check-pred hash? extras)))
 
 #|
 

@@ -41,12 +41,12 @@ ranking.
 (define feature-name (make-parameter #f))
 (define provide-feature? (make-parameter #f))
 
-(define (get-language-families-or-none)
-  (define ((fail-thunk)) null)
-  (define get
-    (with-handlers ([exn:fail? fail-thunk])
-      (dynamic-require 'setup/language-family 'get-language-families fail-thunk)))
-  (get))
+(define get-language-families-or-none
+  (dynamic-require-or-default 'setup/language-family 'get-language-families (lambda () null)))
+
+(module+ test
+  (require rackunit)
+  (check-pred list? (get-language-families-or-none)))
 
 (define (get-fams-and-famroots)
   (for/hash ([ht (in-list (get-language-families-or-none))]
