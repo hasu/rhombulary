@@ -89,11 +89,20 @@
                                                default-get-extras))
         (values (lambda (_) #f) default-get-extras))))
 
+(define-values (dyn-index-desc? dyn-index-desc-extras)
+  (let ((p? (dynamic-require-or-default 'scribble/manual-struct 'index-desc? #f))
+        (default-get-extras (lambda (_) #hasheq())))
+    (if p?
+        (values p? (dynamic-require-or-default 'scribble/manual-struct 
+                                               'index-desc-extras
+                                               default-get-extras))
+        (values (lambda (_) #f) default-get-extras))))
+
 ;; desc is (or/c index-desc? exported-index-desc? exported-index-desc*? any/c)
 (define (entry-desc-extras desc) ;; (-> any/c desc-extras/c)
   (cond
     ((dyn-exported-index-desc*? desc) (dyn-exported-index-desc*-extras desc))
-    ((index-desc? desc) (index-desc-extras desc))
+    ((dyn-index-desc? desc) (dyn-index-desc-extras desc))
     (else #hasheq())))
 
 (define (extras-language-families extras)
