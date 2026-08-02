@@ -3,7 +3,7 @@
 #|
 |#
 
-(require racket/list racket/match
+(require racket/list racket/match racket/string
          "util.rkt")
 
 (define+provide warn-about-unsupported? (make-parameter #f))
@@ -25,28 +25,64 @@
        (warn 'extract-sym+mod "unrecognized tag: ~s" tag))
      (values #f #f)]))
 
+;; Extracts a list of strings from a module path for display and
+;; matching.
+(define+provide (module-spec-string-content mod)
+  (define (id->string id)
+    (string-append "'" (symbol->string id)))
+
+  (define submod-path-element->string
+    (match-lambda
+      [(? symbol? id)
+       (symbol->string id)]
+      [(and ".." str)
+       str]))
+
+  (match mod
+    [(list 'quote (? symbol? id))
+     (list (id->string id))]
+    [(? string? rel-string)
+     (list rel-string)]
+    [(list 'lib (? string? rel-string) ...)
+     (reverse rel-string)]
+    [(? symbol? id)
+     (list (id->string id))]
+    [(list 'file (? string? str))
+     (list str)]
+    [(list 'planet (? symbol? id))
+     (list "planet" (id->string id))]
+    [(list 'planet (? string? str))
+     (list "planet" str)]
+    [(list 'planet (? string? f) (list* (? string? user) (? string? pkg) _) (? string? p) ...)
+     `("planet" ,user ,pkg ,@(reverse p) ,f)]
+    [(list 'submod root sub-path ..1)
+     (append (module-spec-string-content root)
+             (map submod-path-element->string sub-path))]))
+
 ;; Extracts a string against which to match module path patterns.
 ;; Submodules are ignored for purposes of matching.
-(define+provide (module-spec-match-string x)
-  (match x
-    [(list 'lib (? string? str))
-     str]
-    [(list 'quote (? symbol? sym))
-     (string-append "'" (symbol->string sym))]
-    ((list 'submod main-mod (? symbol?))
-     (module-spec-match-string main-mod))))
+(define+provide module-spec-match-string
+  (match-lambda
+    ((list 'submod (and (not "." "..") root-mod) (? symbol?) ..1)
+     (module-spec-match-string root-mod))
+    (mod
+     (string-join (module-spec-string-content mod) "/"))))
 
-(module* main #f
-  (define fs (list module-spec-match-string))
-
-  (define (g mod)
-    (writeln (cons mod (map (lambda (f) (f mod)) fs))))
-
-  (for-each g '((lib "racket/base.rkt")
-                (lib "racket/main.rkt")
-                (lib "racket.rkt")
-                (quote #%kernel)
-                (submod (lib "racket/list.rkt") main))))
+(module+ test
+  (require rackunit)
+  (for ((input/expected
+         '(
+           ((quote #%kernel) ("'#%kernel"))
+           ((lib "racket/string.rkt") ("racket/string.rkt"))
+           ((lib "rhombus/rx.rhm") ("rhombus/rx.rhm"))
+           ((submod (lib "rhombus/private/amalgam.rkt") core)
+            ("rhombus/private/amalgam.rkt" "core"))
+           ((planet "html-parser.rkt" ("ashinn" "html-parser.plt" 1 2))
+            ("planet" "ashinn" "html-parser.plt" "html-parser.rkt"))
+           )))
+    (define actual (module-spec-string-content (car input/expected)))
+    (define expected (cadr input/expected))
+    (check-equal? actual expected)))
 
 #|
 

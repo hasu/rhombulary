@@ -143,6 +143,13 @@
   (require rackunit)
   (define xref (load-collections-xref))
   (for ((entry (in-list (xref-index xref))))
+    (define tag (entry-tag entry))
+    (check-not-exn (lambda () (tag-description tag)))
+
+    (define-values (sym mod) (extract-sym+mod tag))
+    (when mod
+      (check-not-exn (lambda () (module-spec-match-string mod))))
+
     (define desc (entry-desc entry))
     (define extras (entry-desc-extras desc))
     (check-pred hash? extras)))
